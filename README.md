@@ -167,11 +167,13 @@ has none).
 ### Score math on screen
 
 Every embed value comes out of one pipeline
-(`ScoreEngine.evaluate_embed`): the painted notch value, then flat adds, then
-multipliers, rounded once. When a prize, marble or bonificador changed the
-value, the HUD prints the math under the messages — `20 +5 (Osito) x1.5
-(Trompo de Madera)` — so a big number always explains itself. A clean throw
-shows no line at all.
+(`ScoreEngine.evaluate_embed`) with the rework formula, in fixed order:
+Puntaje = (Puntos Base + flat adds) × (1 + sum of +Mult) × (product of
+xMult), rounded once. Flats and +Mult raise the sum before any xMult
+multiplies it; a retrigger repeats its source's own math. When a prize,
+marble or bonificador changed the value, the HUD prints the math under the
+messages — `20 +5 (Osito) +Mult x1.1 (Corona) x1.5 (Trompo de Madera)` —
+so a big number always explains itself. A clean throw shows no line at all.
 
 ## The run
 

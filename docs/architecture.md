@@ -75,12 +75,25 @@ and the board's wall accumulation enter the same pass as plain mult sources.
 already the single seam it will plug into.
 
 `ScoreEngine.evaluate_embed(base, ctx)` is that pipeline, per scoring
-moment: it collects adds and mults from every interested def into a
-`ScoreBreakdown`, applies flat adds to the base, then the multipliers, then
-rounds once — and the breakdown itself renders the HUD "score math" line and
-the debug overlay. `ctx` keys: `adds`, `mults` (the shared dictionaries),
-`board` (the board node, which owns the active bonificadores) and `throw`
-(the throw's facts: marble, notch, `wall_hits`, `wall_mult`, `center`).
+moment: it collects adds, +Mults, xMults and retriggers from every
+interested def into a `ScoreBreakdown`, then scores one embed with the
+rework formula (order fixed):
+
+```
+Puntaje = (base + flat adds, each repeated by its retriggers)
+        * (1 + sum of +Mult, each repeated by its retriggers)
+        * product of xMult (each raised to 1 + its retriggers)
+        -> rounded once at the end
+```
+
+Flats and +Mult raise the sum; xMult multiplies the result (+Mult always
+before xMult); a retrigger repeats its source's own math. The breakdown
+itself renders the HUD "score math" line (`+Mult x1.5 (Fuente)` for the
++Mult bucket) and the debug overlay.
+`ctx` keys: `adds`, `add_mults`, `mults`, `retriggers` (the shared
+dictionaries), `board` (the board node, which owns the active
+bonificadores) and `throw` (the throw's facts: marble, notch,
+`wall_hits`, `wall_mult`, `center`).
 
 ## 4. Migration from the POC (M0)
 

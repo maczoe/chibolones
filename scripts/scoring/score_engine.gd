@@ -36,7 +36,9 @@ func evaluate_embed(base_value: int, ctx: Dictionary = {}) -> ScoreBreakdown:
 	breakdown.base_value = base_value
 	var context := ctx.duplicate()
 	context["adds"] = breakdown.adds
+	context["add_mults"] = breakdown.add_mults
 	context["mults"] = breakdown.mults
+	context["retriggers"] = breakdown.retriggers
 	var throw_ctx: Dictionary = context.get("throw", {})
 
 	# (1) Prizes owned this run (permanent, hook contract).
