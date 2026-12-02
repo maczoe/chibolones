@@ -9,7 +9,10 @@ extends Control
 ## Locked entries are silhouettes that hide the name behind "???" and swap the
 ## lore for the unlock hint (D3: fair catalog style), collected ones carry a
 ## marker. Every tab and card is a real Button, so keyboard, gamepad and touch
-## all drive the same focus. Built in code in the board's candy style.
+## all drive the same focus. W3/U3 (rework S6-S9): the fixed structure (header,
+## the six tabs, the scroll and the cards grid) lives in
+## scenes/library/library.tscn — the cards are runtime content and stay
+## code-built, as in hud.tscn and shop_ui.tscn.
 
 ## Where "back" lands: the opener sets it before the screen enters the tree.
 ## "menu" changes to the title screen; anything else (the pause menu) means
@@ -20,7 +23,6 @@ const MENU_SCENE := "res://scenes/menu/menu.tscn"
 const LOCKED_NAME := "???"
 const COLLECTED_MARK := "en la colección"
 const COME_SOON := "próximamente"
-const HINTS := "Flechas para moverte  |  ESC / B para volver"
 ## Silhouette tint of a locked entry's art.
 const LOCKED_ART := Color(0.16, 0.1, 0.26)
 ## Placeholder color of a prize with no palette of its own.
@@ -38,19 +40,19 @@ var _label_header: Label
 var _cards: GridContainer
 var _back_button: Button
 var _tab_buttons: Array[Button] = []
-var _tab_group := ButtonGroup.new()
 var _current_tab := 0
 var _orb_cache := {}
 ## One tab per family: `key` is the profile kind the collection is stored
 ## under, `prize_class` the D8 class a prize tab filters to. A key the game has
-## no content for yet (songs, sfx) lists nothing and shows the placeholder.
+## no content for yet (songs, sfx) lists nothing and shows the placeholder. The
+## labels live on the tab buttons the scene provides.
 var _tabs: Array[Dictionary] = [
-	{"key": "marbles", "title": "CANICAS"},
-	{"key": "prizes", "title": "COMODINES", "prize_class": PrizeDef.PrizeClass.PERMANENT},
-	{"key": "prizes", "title": "CONSUMIBLES", "prize_class": PrizeDef.PrizeClass.CONSUMABLE},
-	{"key": "prizes", "title": "COSMÉTICOS", "prize_class": PrizeDef.PrizeClass.COSMETIC},
-	{"key": "songs", "title": "CANCIONES"},
-	{"key": "sfx", "title": "EFECTOS"},
+	{"key": "marbles"},
+	{"key": "prizes", "prize_class": PrizeDef.PrizeClass.PERMANENT},
+	{"key": "prizes", "prize_class": PrizeDef.PrizeClass.CONSUMABLE},
+	{"key": "prizes", "prize_class": PrizeDef.PrizeClass.COSMETIC},
+	{"key": "songs"},
+	{"key": "sfx"},
 ]
 
 
@@ -58,8 +60,15 @@ func _ready() -> void:
 	# The pause menu opens this screen as a child overlay while the tree is
 	# paused: the buttons must keep reacting or the library is dead there.
 	process_mode = Node.PROCESS_MODE_ALWAYS
-	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	_build()
+	# The scene owns the fixed structure (rework S6): the tabs are already
+	# built, so the script only resolves them and wires their signals.
+	_label_header = %label_header
+	_cards = %cards
+	_back_button = %back_button
+	_back_button.pressed.connect(_back)
+	_tab_buttons.assign(%tab_bar.get_children())
+	for index in _tab_buttons.size():
+		_tab_buttons[index].pressed.connect(_on_tab_pressed.bind(index))
 	select_tab(0)
 	# Keyboard/gamepad navigation lands on the first tab: without a focused
 	# control the arrows and the stick reach nothing (the same fix the menu and
@@ -72,81 +81,6 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("cancel") or event.is_action_pressed("pause"):
 		_back()
 		get_viewport().set_input_as_handled()
-
-
-func _build() -> void:
-	var background := ColorRect.new()
-	background.color = Color("120a26")
-	background.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	add_child(background)
-
-	var margin := MarginContainer.new()
-	margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	for side in ["left", "right", "top", "bottom"]:
-		margin.add_theme_constant_override("margin_" + side, 32)
-	add_child(margin)
-
-	var flow := VBoxContainer.new()
-	flow.add_theme_constant_override("separation", 12)
-	margin.add_child(flow)
-
-	var top := HBoxContainer.new()
-	flow.add_child(top)
-	var title := _candy_label("BIBLIOTECA", 44, Color("ffe066"))
-	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	top.add_child(title)
-	# Touch players have no Escape key: the header carries the way out.
-	_back_button = _small_button("VOLVER")
-	_back_button.pressed.connect(_back)
-	top.add_child(_back_button)
-
-	_build_tabs(flow)
-
-	_label_header = _candy_label("", 26, Color("4deeea"))
-	_label_header.name = "Header"
-	flow.add_child(_label_header)
-
-	var scroll := ScrollContainer.new()
-	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	flow.add_child(scroll)
-
-	_cards = GridContainer.new()
-	_cards.name = "Cards"
-	_cards.columns = 3
-	_cards.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_cards.add_theme_constant_override("h_separation", 16)
-	_cards.add_theme_constant_override("v_separation", 16)
-	scroll.add_child(_cards)
-
-	flow.add_child(_candy_label(HINTS, 16, Color("a99bc9")))
-
-
-func _build_tabs(parent: Control) -> void:
-	var bar := HBoxContainer.new()
-	bar.name = "TabBar"
-	bar.add_theme_constant_override("separation", 10)
-	parent.add_child(bar)
-	_tab_buttons.clear()
-	for index in _tabs.size():
-		var button := Button.new()
-		button.name = "Tab%d" % index
-		button.text = str(_tabs[index]["title"])
-		button.toggle_mode = true
-		button.button_group = _tab_group
-		button.custom_minimum_size = Vector2(0, 54)
-		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		button.add_theme_font_size_override("font_size", 22)
-		button.add_theme_color_override("font_color", Color("120b26"))
-		button.add_theme_color_override("font_hover_color", Color("120b26"))
-		button.add_theme_color_override("font_pressed_color", Color("120b26"))
-		button.add_theme_stylebox_override("normal", _tab_style(Color("2e1b58"), 2))
-		button.add_theme_stylebox_override("hover", _tab_style(Color("ff6fb5"), 2))
-		button.add_theme_stylebox_override("pressed", _tab_style(Color("ffe066"), 3))
-		button.add_theme_stylebox_override("focus", _focus_style())
-		button.pressed.connect(_on_tab_pressed.bind(index))
-		bar.add_child(button)
-		_tab_buttons.append(button)
 
 
 func _on_tab_pressed(index: int) -> void:
@@ -169,7 +103,9 @@ func refresh() -> void:
 	if _cards == null or _label_header == null:
 		return
 	var tab: Dictionary = _tabs[_current_tab]
-	var title := str(tab["title"])
+	# The scene owns the tab copy (rework S6), so the header reads it from the
+	# button the player sees instead of duplicating the titles here.
+	var title: String = _tab_buttons[_current_tab].text
 	var kind := str(tab["key"])
 	_clear_cards()
 	var unlocked := 0
@@ -404,29 +340,6 @@ func _candy_label(text: String, font_size: int, color: Color) -> Label:
 
 func _rarity_color(rarity: String) -> Color:
 	return RARITY_COLORS.get(rarity, Color("cdb8ff"))
-
-
-func _small_button(text: String) -> Button:
-	var button := Button.new()
-	button.text = text
-	button.custom_minimum_size = Vector2(180, 54)
-	button.add_theme_font_size_override("font_size", 22)
-	button.add_theme_color_override("font_color", Color("120b26"))
-	button.add_theme_color_override("font_hover_color", Color("3a1f6e"))
-	button.add_theme_stylebox_override("normal", _tab_style(Color("ffe066"), 3))
-	button.add_theme_stylebox_override("hover", _tab_style(Color("ff6fb5"), 3))
-	button.add_theme_stylebox_override("pressed", _tab_style(Color("4deeea"), 3))
-	button.add_theme_stylebox_override("focus", _focus_style())
-	return button
-
-
-func _tab_style(color: Color, border: int) -> StyleBoxFlat:
-	var style := StyleBoxFlat.new()
-	style.bg_color = color
-	style.border_color = Color("120b26")
-	style.set_border_width_all(border)
-	style.set_corner_radius_all(12)
-	return style
 
 
 func _card_style(locked: bool, highlight: bool) -> StyleBoxFlat:
