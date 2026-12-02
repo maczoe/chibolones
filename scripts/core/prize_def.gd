@@ -149,10 +149,12 @@ func class_name_text() -> String:
 
 
 ## M2 hook contract, part 2: edit one embed's score. `ctx` carries the
-## shared `adds` / `mults` dictionaries (source name -> value), the board
-## node and this throw's facts (`ctx.throw`: marble, notch, wall_hits,
-## wall_mult, center). Flat adds land after the base value, multipliers
-## after the flats; ScoreBreakdown.final() rounds once at the end.
+## shared buckets (source name -> value): `adds` (flat), `add_mults`
+## (+Mult, additive to a x1 factor), `mults` (xMult) and `retriggers`
+## (repeat count), plus the board node and this throw's facts (`ctx.throw`:
+## marble, notch, wall_hits, wall_mult, center). Order is fixed: flats and
+## +Mult raise the sum, xMult multiplies the result, and
+## ScoreBreakdown.final() rounds once at the end.
 func contribute_embed(_base: int, ctx: Dictionary) -> void:
 	var mults: Dictionary = ctx.get("mults", {})
 	# Corona del Circo: x1.1 to everything, on every embed.
