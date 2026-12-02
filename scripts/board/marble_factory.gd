@@ -6,6 +6,12 @@ extends RefCounted
 ## so a new look is a def, not a code change. Texture/shader patterns and
 ## prize models arrive in M6. Contact reporting is on so gameplay can emit
 ## wall and embedded-hit events.
+##
+## The marble unit itself (body + sphere collider + mesh) is the editable scene
+## scenes/board/marble.tscn (rework S6); this factory only stamps the def onto
+## it, so a developer can reshape the marble in the editor.
+
+const MarbleScene := preload("res://scenes/board/marble.tscn")
 
 ## Fire style: dark core with an emissive flame color, so the marble reads
 ## as burning from the inside.
@@ -17,28 +23,22 @@ const GLASS_ALPHA := 0.55
 
 
 static func make(def: MarbleDef, variant: int = 0) -> RigidBody3D:
-	var marble := RigidBody3D.new()
+	var marble := MarbleScene.instantiate() as RigidBody3D
 	marble.mass = def.mass
 	var phys := PhysicsMaterial.new()
 	phys.bounce = def.bounce
 	phys.friction = def.friction
 	marble.physics_material_override = phys
-	marble.contact_monitor = true
-	marble.max_contacts_reported = 4
-
-	var collider := CollisionShape3D.new()
-	var shape := SphereShape3D.new()
+	# The scene's shape and mesh are local to each instance, so a def with a
+	# different radius never resizes a marble already in play.
+	var collider: CollisionShape3D = marble.get_node(^"%Collider")
+	var shape := collider.shape as SphereShape3D
 	shape.radius = def.radius
-	collider.shape = shape
-	marble.add_child(collider)
-
-	var mesh_i := MeshInstance3D.new()
-	var mesh := SphereMesh.new()
-	mesh.radius = def.radius
-	mesh.height = def.radius * 2.0
-	mesh_i.mesh = mesh
+	var mesh_i: MeshInstance3D = marble.get_node(^"%Mesh")
+	var sphere := mesh_i.mesh as SphereMesh
+	sphere.radius = def.radius
+	sphere.height = def.radius * 2.0
 	mesh_i.material_override = _make_material(def, variant)
-	marble.add_child(mesh_i)
 	return marble
 
 

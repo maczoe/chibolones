@@ -1,0 +1,33 @@
+[gd_scene format=3]
+
+[sub_resource type="PhysicsMaterial" id="PhysicsMaterial_sdc1p"]
+friction = 0.6
+bounce = 0.2
+
+[sub_resource type="SphereShape3D" id="SphereShape3D_773vn"]
+resource_local_to_scene = true
+radius = 0.09
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_2ak25"]
+albedo_color = Color(0.275, 0.694, 0.882, 1)
+metallic = 0.1
+roughness = 0.25
+
+[sub_resource type="SphereMesh" id="SphereMesh_l27cp"]
+resource_local_to_scene = true
+radius = 0.09
+height = 0.18
+
+[node name="Marble" type="RigidBody3D" unique_id=1558522325]
+physics_material_override = SubResource("PhysicsMaterial_sdc1p")
+contact_monitor = true
+max_contacts_reported = 4
+
+[node name="Collider" type="CollisionShape3D" parent="." unique_id=53024308]
+unique_name_in_owner = true
+shape = SubResource("SphereShape3D_773vn")
+
+[node name="Mesh" type="MeshInstance3D" parent="." unique_id=107186081]
+unique_name_in_owner = true
+material_override = SubResource("StandardMaterial3D_2ak25")
+mesh = SubResource("SphereMesh_l27cp")

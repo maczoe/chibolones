@@ -1,0 +1,44 @@
+[gd_scene format=3]
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_gae3m"]
+albedo_color = Color(0.05, 0.04, 0.03, 1)
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_4pup2"]
+resource_local_to_scene = true
+top_radius = 0.105
+bottom_radius = 0.105
+height = 0.012
+radial_segments = 24
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_4rad5"]
+albedo_color = Color(0.18117648, 0.56, 0.55058825, 1)
+emission_enabled = true
+emission = Color(0.3019608, 0.93333334, 0.91764706, 1)
+emission_energy_multiplier = 2.0
+
+[sub_resource type="TorusMesh" id="TorusMesh_p78dk"]
+resource_local_to_scene = true
+inner_radius = 0.115
+outer_radius = 0.155
+
+[node name="Hole" type="Node3D" unique_id=325875350]
+
+[node name="Disc" type="MeshInstance3D" parent="." unique_id=2106027510]
+unique_name_in_owner = true
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.008, 0)
+material_override = SubResource("StandardMaterial3D_gae3m")
+mesh = SubResource("CylinderMesh_4pup2")
+
+[node name="Ring" type="MeshInstance3D" parent="." unique_id=520063934]
+unique_name_in_owner = true
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.011, 0)
+material_override = SubResource("StandardMaterial3D_4rad5")
+mesh = SubResource("TorusMesh_p78dk")
+
+[node name="Label" type="Label3D" parent="." unique_id=728932134]
+unique_name_in_owner = true
+transform = Transform3D(-1, 8.742278e-08, 3.821371e-15, 0, -4.371139e-08, 1, 8.742278e-08, 1, 4.371139e-08, 0, 0.03, -0.28)
+pixel_size = 0.002
+modulate = Color(0.95, 0.9, 0.75, 1)
+text = "10"
+font_size = 96

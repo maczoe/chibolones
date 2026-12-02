@@ -4,8 +4,16 @@ extends Node3D
 ## Presentation and physics only: the score lives in a ScoreEngine child,
 ## cross-cutting events go through the EventBus, and run flow belongs to
 ## the Game autoload. Behavior matches the POC one to one.
+##
+## The fixed 3D structure (room, lighting rig, camera, cabinet, aim marker and
+## guide, deck art, wall bulbs and every runtime container) lives in
+## scenes/board/board.tscn (rework S6), so it is editable in the editor:
+## _ready binds the %Name references and paints this board's BoardDef geometry
+## and palette onto those nodes. The notch unit is scenes/board/hole.tscn and
+## the marble unit is scenes/board/marble.tscn.
 
 const MarbleFactory := preload("res://scripts/board/marble_factory.gd")
+const HoleScene := preload("res://scenes/board/hole.tscn")
 const ScoreEngineScript := preload("res://scripts/scoring/score_engine.gd")
 
 const ChestChoiceScript := preload("res://scripts/board/chest_choice.gd")
@@ -103,6 +111,16 @@ var board_theme: BoardTheme
 ## Parent of the notch visuals: Trapecio sways this node and the hole
 ## positions together, so capture keeps working in board-local space.
 var notch_root: Node3D
+## Containers the runtime fills: the launched/embedded marbles (board-local, so
+## the tilted surface frames them), the chest pickups and the fair bulbs of the
+## cabinet edges. The scene owns them so a developer can move them in the
+## editor; the runtime only adds the units it spawns.
+var marble_root: Node3D
+var chest_root: Node3D
+var bulb_root: Node3D
+## Anchor for the wind cue (S12): the backdrop chevrons are today's indicator,
+## the empty anchor marks where a 3D wind visual attaches.
+var wind_anchor: Node3D
 var announce_timer: Timer
 ## Board-start cues waiting for their turn (board number and name, one per
 ## bonificador), spaced by ANNOUNCE_DELAY.
@@ -223,8 +241,11 @@ func _ready() -> void:
 	board_theme.name = "BoardTheme"
 	add_child(board_theme)
 	board_theme.setup(self, _board_modifiers())
-	_build_environment()
-	_build_board()
+	# The fixed structure is the scene's (rework S6): bind the %Name refs, then
+	# paint this board's geometry and palette onto them.
+	_bind_scene_structure()
+	_apply_environment_theme()
+	_apply_board_structure()
 	score_engine = ScoreEngineScript.new()
 	add_child(score_engine)
 	hud = (load("res://scenes/board/hud.tscn") as PackedScene).instantiate()
@@ -778,7 +799,7 @@ func _launch(tilt_deg: float, power_value: float) -> void:
 	# escape through it in the physics engine.
 	marble.position = Vector3(aim_x, def.radius + 0.05, board_def.launch_z())
 	marble.body_entered.connect(_on_marble_body_entered.bind(marble))
-	board.add_child(marble)
+	marble_root.add_child(marble)
 	# W3: the marble carries its def for per-marble force rules (wind steady).
 	marble.set_meta("def", def)
 	# W3 contract: prizes may still edit the fresh marble's physics (bounce,
@@ -1536,12 +1557,12 @@ func _is_center_hole(hole: Dictionary) -> bool:
 ## positions and the marbles already embedded in them follow, so capture and
 ## rendering keep agreeing while the grid sways.
 func apply_grid_offset(offset: float) -> void:
-	if notch_root == null:
+	if notch_root == null or marble_root == null:
 		return
 	notch_root.position.x = offset
 	for hole in holes:
 		hole.pos = Vector3(hole.base.x + offset, hole.base.y, hole.base.z)
-	for child in board.get_children():
+	for child in marble_root.get_children():
 		if not (child is RigidBody3D) or not child.is_in_group("embedded"):
 			continue
 		var notch: int = int(child.get_meta("notch_index", -1))
@@ -1616,56 +1637,65 @@ func _on_announce_timeout() -> void:
 	_announce_next()
 
 
-# --- Construction ------------------------------------------------------------
+# --- Structure ---------------------------------------------------------------
+# The board's fixed 3D structure lives in scenes/board/board.tscn (rework S6):
+# room, lighting rig, camera, cabinet, aim marker and guide, deck art, wall
+# bulbs and every container the runtime fills. Nothing here builds a node:
+# _ready binds the %Name references and pushes the BoardDef's geometry and
+# palette onto those nodes, so a developer can move or reshape the rig in the
+# editor without touching code.
 
 
-func _build_environment() -> void:
-	# Circus void: dark violet, themed ambient, dim key light and a tinted
-	# spotlight over the cabinet. Every color comes from the BoardDef so a
-	# board theme can relight the whole scene.
-	var env := Environment.new()
-	env.background_mode = Environment.BG_COLOR
-	env.background_color = Color("0d0920")
-	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color("3a1f6e")
+## The scene's containers and anchors, bound once so the runtime never walks a
+## node path (rework S8).
+func _bind_scene_structure() -> void:
+	board = %PlaySurface
+	notch_root = %NotchRoot
+	marble_root = %Marbles
+	chest_root = %Chests
+	bulb_root = %Bulbs
+	wind_anchor = %WindAnchor
+	launch_marker = %LaunchMarker
+	shot_guide = %ShotGuide
+	skirt = %Skirt
+	cam = %Camera
+
+
+## Per-board theme of the room (S12): the scene carries the neutral classic
+## rig, and this paints the BoardDef's own half onto it: ambient energy,
+## cabinet spotlight tint, the moving backdrop shader, the checker floor and
+## the camera framing.
+func _apply_environment_theme() -> void:
+	var world_env: WorldEnvironment = %WorldEnvironment
+	# The environment resource is shared by every instance of the scene: it is
+	# duplicated before this board's ambient energy lands on it, so two boards
+	# with different palettes never share one resource.
+	var env: Environment = world_env.environment.duplicate()
 	env.ambient_light_energy = board_def.ambient_energy
-	env.fog_enabled = true
-	env.fog_light_color = Color("1d1240")
-	env.fog_density = 0.02
-	# Neon feel: emissive bulbs and rings bloom into the dark room.
-	env.glow_enabled = true
-	env.glow_intensity = 0.9
-	env.glow_bloom = 0.05
-	env.glow_hdr_threshold = 1.0
-	var world_env := WorldEnvironment.new()
 	world_env.environment = env
-	add_child(world_env)
-
-	var key := DirectionalLight3D.new()
-	key.rotation_degrees = Vector3(-55, -35, 0)
-	key.light_color = Color(0.8, 0.85, 1.0)
-	key.light_energy = 0.35
-	key.shadow_enabled = true
-	add_child(key)
-
-	var spot := OmniLight3D.new()
-	spot.position = Vector3(0, 4.5, 0.5)
+	var spot: OmniLight3D = %CabinetLight
 	spot.light_color = board_def.light_color
-	spot.light_energy = 2.3
-	spot.omni_range = 13.0
-	add_child(spot)
-
-	_build_room()
-	_build_floor()
-
-	cam = Camera3D.new()
-	add_child(cam)
-	var length := board_def.length
+	# Compact closed room: back wall plus both side walls share the board's
+	# psychedelic backdrop, so orbiting the cabinet always shows the same living
+	# void with no visible edges. The player side is open. The back wall (the one
+	# the camera faces) gets its own material so it alone can carry the wind
+	# chevron arrows (Ventoso indicator).
+	var room_mat := _build_backdrop()
+	backdrop_arrows_mat = _build_backdrop()
+	var back_wall: MeshInstance3D = %BackWall
+	back_wall.material_override = backdrop_arrows_mat
+	var left_wall: MeshInstance3D = %SideWallLeft
+	left_wall.material_override = room_mat
+	var right_wall: MeshInstance3D = %SideWallRight
+	right_wall.material_override = room_mat
+	_apply_room_layout()
+	var floor_mesh: MeshInstance3D = %Floor
+	floor_mesh.material_override = _build_floor_material()
 	# Cenital-leaning default: high and steep enough that even the far row's
 	# numbers read at a glance, while keeping some diagonal drama. The orbit
 	# parameters derive from the framing, so camera mode starts here.
 	cam_look_target = Vector3(0, -0.2, rules.cam_look_z)
-	var back := length / 2.0 - rules.cam_back + rules.cam_look_z
+	var back := board_def.length / 2.0 - rules.cam_back + rules.cam_look_z
 	var up := rules.cam_height - cam_look_target.y
 	cam_orbit_radius = sqrt(up * up + back * back)
 	cam_default_elev_deg = rad_to_deg(atan2(up, back))
@@ -1673,50 +1703,31 @@ func _build_environment() -> void:
 	_apply_camera()
 
 
-func _build_room() -> void:
-	# Compact closed room: back wall plus both side walls share the board's
-	# psychedelic backdrop, so orbiting the cabinet always shows the same
-	# living void with no visible edges. The player side is open. The back
-	# wall (the one the camera faces) gets its own material so it alone can
-	# carry the wind chevron arrows (Ventoso indicator).
-	var mat := _build_backdrop()
-	var wind_mat := _build_backdrop()
-	backdrop_arrows_mat = wind_mat
+## Room layout of this def: a def may change the board's length or its skirt,
+## and the room has to follow (the scene holds the classic-def values).
+func _apply_room_layout() -> void:
 	var wall_h := 16.0
 	var room_half := 14.0
 	var back_z := board_def.length / 2.0 + 10.0
 	var floor_y := -board_def.skirt_height - 0.1
-	for def in [
-		# [yaw degrees, position, material]
-		[0.0, Vector3(0, floor_y + wall_h / 2.0, back_z), wind_mat],  # back
-		[90.0, Vector3(-room_half, floor_y + wall_h / 2.0, back_z - room_half), mat],  # left
-		[-90.0, Vector3(room_half, floor_y + wall_h / 2.0, back_z - room_half), mat],  # right
-	]:
-		var wall := MeshInstance3D.new()
-		var plane := PlaneMesh.new()
-		plane.orientation = PlaneMesh.FACE_Z
-		plane.size = Vector2(room_half * 2.0 + 8.0, wall_h)
-		wall.mesh = plane
-		wall.material_override = def[2]
-		wall.rotation_degrees = Vector3(0, def[0], 0)
-		wall.position = def[1]
-		add_child(wall)
+	var back_wall: MeshInstance3D = %BackWall
+	back_wall.position = Vector3(0, floor_y + wall_h / 2.0, back_z)
+	var left_wall: MeshInstance3D = %SideWallLeft
+	left_wall.position = Vector3(-room_half, floor_y + wall_h / 2.0, back_z - room_half)
+	var right_wall: MeshInstance3D = %SideWallRight
+	right_wall.position = Vector3(room_half, floor_y + wall_h / 2.0, back_z - room_half)
+	var floor_mesh: MeshInstance3D = %Floor
+	floor_mesh.position = Vector3(0, floor_y, 2.0)
 
 
-func _build_floor() -> void:
+func _build_floor_material() -> ShaderMaterial:
 	# Circus checker floor below the cabinet, seen in perspective.
-	var mesh_i := MeshInstance3D.new()
-	var plane := PlaneMesh.new()
-	plane.size = Vector2(160, 160)
-	mesh_i.mesh = plane
 	var mat := ShaderMaterial.new()
 	mat.shader = load("res://scripts/board/shaders/checker_floor.gdshader")
 	mat.set_shader_parameter("col_a", board_def.floor_checker_a)
 	mat.set_shader_parameter("col_b", board_def.floor_checker_b)
 	mat.set_shader_parameter("checker_size", board_def.floor_checker_size)
-	mesh_i.material_override = mat
-	mesh_i.position = Vector3(0, -board_def.skirt_height - 0.1, 2.0)
-	add_child(mesh_i)
+	return mat
 
 
 ## Moving backdrop of the room walls. The BoardDef picks the shader variant
@@ -1733,86 +1744,78 @@ func _build_backdrop() -> ShaderMaterial:
 	return mat
 
 
-func _build_board() -> void:
-	board = Node3D.new()
-	board.name = "Board"
-	add_child(board)
+## Cabinet geometry and palette of this board on the scene's nodes: the tilted
+## surface and its collider, the skirt, the three walls, the notch grid, the
+## deck art, the aim marker/guide and the wall bulbs.
+func _apply_board_structure() -> void:
 	# Negative X rotation lowers the player-side (-Z) end: marbles always
 	# roll back downhill toward the player, so none can rest trapped in the
 	# middle of the board without reaching a notch or the forgiving edge.
 	board.rotation_degrees.x = -board_def.tilt_deg
-
-	var body := StaticBody3D.new()
-	body.name = "BoardBody"
-	board.add_child(body)
-
-	var box := BoxShape3D.new()
-	box.size = Vector3(board_def.width, board_def.thickness, board_def.length)
-	var collider := CollisionShape3D.new()
-	collider.shape = box
+	var thickness := board_def.thickness
+	var size := Vector3(board_def.width, thickness, board_def.length)
 	# Align the collider's top face with the visible surface (y = 0).
-	collider.position.y = -board_def.thickness / 2.0
-	body.add_child(collider)
-
-	var surface := MeshInstance3D.new()
-	var board_mesh := BoxMesh.new()
-	board_mesh.size = box.size
-	surface.mesh = board_mesh
-	surface.position.y = -board_def.thickness / 2.0
+	var collider: CollisionShape3D = %SurfaceCollider
+	(collider.shape as BoxShape3D).size = size
+	collider.position.y = -thickness / 2.0
+	var surface: MeshInstance3D = %SurfaceMesh
+	(surface.mesh as BoxMesh).size = size
+	surface.position.y = -thickness / 2.0
 	surface.material_override = _paint_material(board_def.board_color)
-	body.add_child(surface)
-
-	# Closed cabinet (pinball box without legs): a skirt box drops from the
-	# play surface to the floor, visual only, slightly larger than the board.
-	skirt = MeshInstance3D.new()
-	var skirt_mesh := BoxMesh.new()
-	skirt_mesh.size = Vector3(
+	# Closed cabinet (pinball box without legs): the skirt drops from the play
+	# surface to the floor, visual only, slightly larger than the board.
+	(skirt.mesh as BoxMesh).size = Vector3(
 		board_def.width + 2.0 * board_def.wall_thickness,
 		board_def.skirt_height,
 		board_def.length + 2.0 * board_def.wall_thickness
 	)
-	skirt.mesh = skirt_mesh
 	skirt.material_override = _paint_material(board_def.frame_color, 0.18)
-	skirt.position.y = -board_def.skirt_height / 2.0 - board_def.thickness / 2.0
-	body.add_child(skirt)
-
+	skirt.position.y = -board_def.skirt_height / 2.0 - thickness / 2.0
 	# Side and back walls are back. They are low, so a marble with enough
 	# inertia from a hard bounce can still hop over and leave the board: the
 	# off-board rules stay in charge. Only the player-side edge stays open
 	# and forgiving (throw returned).
-	for side in [-1.0, 1.0]:
-		_add_wall(
-			Vector3(
-				side * (board_def.width / 2.0 + board_def.wall_thickness / 2.0),
-				board_def.wall_height / 2.0,
-				0.0
-			),
-			Vector3(board_def.wall_thickness, board_def.wall_height, board_def.length),
-			"left" if side < 0.0 else "right"
-		)
-	_add_wall(
-		Vector3(
-			0.0,
-			board_def.wall_height / 2.0,
-			board_def.length / 2.0 + board_def.wall_thickness / 2.0
-		),
-		Vector3(
-			board_def.width + 2.0 * board_def.wall_thickness,
-			board_def.wall_height,
-			board_def.wall_thickness
-		),
-		"back"
+	var half_x := board_def.width / 2.0 + board_def.wall_thickness / 2.0
+	var wall_y := board_def.wall_height / 2.0
+	var side := Vector3(board_def.wall_thickness, board_def.wall_height, board_def.length)
+	var back := Vector3(
+		board_def.width + 2.0 * board_def.wall_thickness,
+		board_def.wall_height,
+		board_def.wall_thickness
 	)
-
+	_apply_wall(
+		%WallLeft as StaticBody3D,
+		%WallLeftCollider as CollisionShape3D,
+		%WallLeftMesh as MeshInstance3D,
+		Vector3(-half_x, wall_y, 0.0),
+		side
+	)
+	_apply_wall(
+		%WallRight as StaticBody3D,
+		%WallRightCollider as CollisionShape3D,
+		%WallRightMesh as MeshInstance3D,
+		Vector3(half_x, wall_y, 0.0),
+		side
+	)
+	_apply_wall(
+		%WallBack as StaticBody3D,
+		%WallBackCollider as CollisionShape3D,
+		%WallBackMesh as MeshInstance3D,
+		Vector3(0.0, wall_y, board_def.length / 2.0 + board_def.wall_thickness / 2.0),
+		back
+	)
 	_add_fair_bulbs()
-	_add_deck_art()
+	_apply_deck_art()
+	_place_holes()
+	_build_chests()
+	_place_aim_guides()
 
-	# Notch visuals live under one parent so Trapecio can sway the grid as a
-	# unit; positions stay board-local (notch_root starts at the origin).
-	notch_root = Node3D.new()
-	notch_root.name = "NotchRoot"
-	board.add_child(notch_root)
 
+## One hole.tscn per notch at the def's grid position. The unit is the fixed
+## structure (carved disc, neon rim, painted number); laying the grid out is
+## runtime repetition, exactly like the marble spawns, so a def with more rows
+## or columns needs no new scene.
+func _place_holes() -> void:
 	for row in board_def.rows:
 		for col in board_def.cols:
 			var pos := Vector3(
@@ -1820,133 +1823,46 @@ func _build_board() -> void:
 				0.0,
 				board_def.first_row_z + row * board_def.spacing_z
 			)
-			_add_hole(
+			_place_hole(
 				pos,
 				board_def.hole_value(row, col),
 				row * board_def.cols + col,
 				board_def.is_trap_hole(row, col)
 			)
 
-	_build_chests()
 
-	# Aim marker: a slim strip that slides sideways while aiming.
-	launch_marker = MeshInstance3D.new()
-	var marker_mesh := BoxMesh.new()
-	marker_mesh.size = Vector3(0.06, 0.005, 0.3)
-	launch_marker.mesh = marker_mesh
-	var marker_mat := StandardMaterial3D.new()
-	marker_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	marker_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	marker_mat.albedo_color = Color(1, 1, 1, 0.55)
-	launch_marker.material_override = marker_mat
-	launch_marker.position = Vector3(0, 0.012, board_def.launch_z())
-	board.add_child(launch_marker)
-
-	# Shot tilt guide: a slim line pivoting at the launch point. It leans
-	# left/right with the arrows and freezes at the locked angle while the
-	# power bar runs.
-	shot_guide = Node3D.new()
-	shot_guide.position = Vector3(0, 0.014, board_def.launch_z())
-	var guide_stick := MeshInstance3D.new()
-	var guide_mesh := BoxMesh.new()
-	var guide_len := board_def.length * 0.37
-	guide_mesh.size = Vector3(0.05, 0.004, guide_len)
-	guide_stick.mesh = guide_mesh
-	guide_stick.position = Vector3(0, 0.03, guide_len / 2.0)  # extends forward
-	var guide_mat := StandardMaterial3D.new()
-	guide_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	guide_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	guide_mat.albedo_color = Color(0.35, 0.9, 1.0, 0.6)
-	# Overlay: the guide always draws over decals, notches and marbles.
-	guide_mat.no_depth_test = true
-	guide_mat.render_priority = 10
-	guide_stick.material_override = guide_mat
-	shot_guide.add_child(guide_stick)
-	shot_guide.visible = false
-	board.add_child(shot_guide)
-
-
-func _add_wall(pos: Vector3, size: Vector3, side: String) -> void:
-	var wall := StaticBody3D.new()
-	wall.name = "Wall"
-	wall.add_to_group("walls")
-	wall.set_meta("side", side)
-	# Cuerda: a bonificador raises the wall restitution. Without the rule the
-	# walls keep the engine default, exactly like M1.
-	if board_theme != null and board_theme.wall_bounciness > 0.0:
-		var physics := PhysicsMaterial.new()
-		physics.bounce = board_theme.wall_bounciness
-		physics.friction = 0.4
-		wall.physics_material_override = physics
-	board.add_child(wall)
-	var collider := CollisionShape3D.new()
-	var box := BoxShape3D.new()
-	box.size = size
-	collider.shape = box
-	wall.add_child(collider)
-	var mesh_i := MeshInstance3D.new()
-	var mesh := BoxMesh.new()
-	mesh.size = size
-	mesh_i.mesh = mesh
-	mesh_i.material_override = _paint_material(board_def.frame_color)
-	wall.add_child(mesh_i)
-	wall.position = pos
-
-
-func _add_hole(pos: Vector3, score: int, index: int, trap := false) -> void:
+func _place_hole(pos: Vector3, score: int, index: int, trap := false) -> void:
 	# A trap hole never scores (tiro anulado, D12): the value it paints is
 	# the X, not a number.
 	if trap:
 		score = 0
-	# A notch is carved at marble size: a dark disc slightly wider than a
-	# marble marks the carved spot on the wood surface.
-	var disc := MeshInstance3D.new()
-	var cyl := CylinderMesh.new()
+	var unit := HoleScene.instantiate() as Node3D
+	unit.position = pos
+	notch_root.add_child(unit)
+	var disc: MeshInstance3D = unit.get_node(^"%Disc")
+	var ring: MeshInstance3D = unit.get_node(^"%Ring")
+	var label: Label3D = unit.get_node(^"%Label")
+	# A notch is carved at marble size: the disc and its rim follow the base
+	# marble's radius, so a bigger marble def widens the carve.
 	var notch_radius := marble_def.radius + 0.015
+	var cyl := disc.mesh as CylinderMesh
 	cyl.top_radius = notch_radius
 	cyl.bottom_radius = notch_radius
-	cyl.height = 0.012
-	cyl.radial_segments = 24
-	disc.mesh = cyl
-	disc.position = pos + Vector3(0, 0.008, 0)
-	var mat := StandardMaterial3D.new()
-	mat.albedo_color = Color(0.05, 0.04, 0.03)
-	mat.roughness = 1.0
-	disc.material_override = mat
-	notch_root.add_child(disc)
-
-	# Emissive rim around the notch: the neon ring of the circus look.
-	var ring := MeshInstance3D.new()
-	var torus := TorusMesh.new()
+	var torus := ring.mesh as TorusMesh
 	torus.inner_radius = notch_radius + 0.01
 	torus.outer_radius = notch_radius + 0.05
-	ring.mesh = torus
+	# Emissive rim around the notch: the neon ring of the circus look. The
+	# material is per notch because the trap rule rewrites one rim's emission.
 	var ring_mat := StandardMaterial3D.new()
 	ring_mat.albedo_color = board_def.notch_glow_color.darkened(0.4)
 	ring_mat.emission_enabled = true
 	ring_mat.emission = Color(1.0, 0.2, 0.25) if trap else board_def.notch_glow_color
 	ring_mat.emission_energy_multiplier = 2.0
 	ring.material_override = ring_mat
-	ring.position = pos + Vector3(0, 0.011, 0)
-	notch_root.add_child(ring)
-
-	var label := Label3D.new()
-	# A trap hole (D12) is painted as a red X: the number would lie, the
-	# throw it swallows is worth nothing.
+	# A trap hole (D12) is painted as a red X: the number would lie, the throw
+	# it swallows is worth nothing.
 	label.text = "X" if trap else str(score)
-	label.font_size = 96
-	label.pixel_size = 0.002
 	label.modulate = board_def.notch_label_color
-	# Below the notch (toward the player, -Z reads as screen-down from the
-	# diagonal camera), with extra margin so the ring and label never
-	# collide; y lifted a hair to avoid z-fighting with the notch disc.
-	label.position = pos + Vector3(0, 0.03, -0.28)
-	# Lay the number flat, readable from the player's camera: the -90 X
-	# lay-down alone points the text top toward the player (reads upside
-	# down on screen); the 180 Y turn points it away so it reads normally.
-	label.rotation_degrees = Vector3(-90, 180, 0)
-	notch_root.add_child(label)
-
 	# The hole keeps everything the rules need: its board-local position and
 	# the one it was carved at (Trapecio sways the grid), the current value
 	# (Borracho rewrites it), the rule flags and the visuals to repaint.
@@ -1972,62 +1888,100 @@ func _add_hole(pos: Vector3, score: int, index: int, trap := false) -> void:
 	)
 
 
-func _add_deck_art() -> void:
-	# Theme art (the board's emblem) printed on the play surface, centered on
-	# the band between the launch/guide zone and the first notch row. Purely
-	# decorative.
+## Aim marker and tilt guide on the def's launch line. The marker is a slim
+## strip that slides sideways while aiming; the guide is a slim line pivoting
+## at the launch point that freezes at the locked angle while the power bar
+## runs.
+func _place_aim_guides() -> void:
+	var launch_z := board_def.launch_z()
+	launch_marker.position = Vector3(0, 0.012, launch_z)
+	shot_guide.position = Vector3(0, 0.014, launch_z)
+	var guide_len := board_def.length * 0.37
+	var stick: MeshInstance3D = %GuideStick
+	(stick.mesh as BoxMesh).size = Vector3(0.05, 0.004, guide_len)
+	stick.position = Vector3(0, 0.03, guide_len / 2.0)  # extends forward
+
+
+## One wall of the cabinet: the def's size and paint plus the physics rule that
+## raises its restitution (Cuerda). The scene already groups the wall; adding
+## the group again is idempotent and keeps the wall-hit rule alive even if the
+## node is rewired in the editor.
+func _apply_wall(
+	wall: StaticBody3D,
+	collider: CollisionShape3D,
+	mesh_i: MeshInstance3D,
+	pos: Vector3,
+	size: Vector3
+) -> void:
+	wall.position = pos
+	wall.add_to_group("walls")
+	# Cuerda: a bonificador raises the wall restitution. Without the rule the
+	# walls keep the engine default, exactly like M1.
+	if board_theme != null and board_theme.wall_bounciness > 0.0:
+		var physics := PhysicsMaterial.new()
+		physics.bounce = board_theme.wall_bounciness
+		physics.friction = 0.4
+		wall.physics_material_override = physics
+	(collider.shape as BoxShape3D).size = size
+	(mesh_i.mesh as BoxMesh).size = size
+	mesh_i.material_override = _paint_material(board_def.frame_color)
+
+
+## Theme art (the board's emblem) on the play surface and on both cabinet side
+## faces: it is per-board texture data, so the scene's quads stay hidden on a
+## def without art.
+func _apply_deck_art() -> void:
 	var art := board_def.deck_art_texture()
+	var deck: MeshInstance3D = %DeckArt
+	var side_left: MeshInstance3D = %SideArtLeft
+	var side_right: MeshInstance3D = %SideArtRight
+	deck.visible = art != null
+	var sides := art != null and board_def.deck_art_side_width > 0.0
+	side_left.visible = sides
+	side_right.visible = sides
 	if art == null:
 		return
-	var quad := MeshInstance3D.new()
-	var q := QuadMesh.new()
-	q.size = Vector2(board_def.deck_art_width, board_def.deck_art_width)
-	quad.mesh = q
+	# Decal-like: hugging the surface and drawn early, never fighting the guide
+	# or notches for the same pixels. The extra 180 around Z after the lay-down
+	# makes the art face the player upright (same correction as the numbers).
+	(deck.mesh as QuadMesh).size = Vector2(board_def.deck_art_width, board_def.deck_art_width)
+	deck.material_override = _deck_art_material(art, -1)
+	deck.rotation_degrees = Vector3(-90, 0, 180)
+	var band_start := board_def.launch_z() + 0.35
+	var band_end := board_def.first_row_z - 0.35
+	deck.position = Vector3(0, 0.006, (band_start + band_end) / 2.0)
+	if not sides:
+		return
+	# The same emblem centered on both cabinet side faces, visible when the
+	# camera orbits to the sides. Face outward: +X normal on the right side,
+	# -X on the left.
+	var side_size := board_def.deck_art_side_width
+	var side_mat := _deck_art_material(art, 0)
+	var skirt_y := -board_def.skirt_height / 2.0 - board_def.thickness / 2.0
+	var x := board_def.width / 2.0 + board_def.wall_thickness + 0.005
+	for quad in [side_left, side_right]:
+		(quad.mesh as QuadMesh).size = Vector2(side_size, side_size)
+		quad.material_override = side_mat
+	side_left.rotation_degrees = Vector3(0, -90, 0)
+	side_left.position = Vector3(-x, skirt_y, 0.0)
+	side_right.rotation_degrees = Vector3(0, 90, 0)
+	side_right.position = Vector3(x, skirt_y, 0.0)
+
+
+func _deck_art_material(art: Texture2D, render_priority: int) -> StandardMaterial3D:
 	var mat := StandardMaterial3D.new()
 	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	mat.albedo_texture = art
-	# Decal-like: hugging the surface and drawn early, never fighting the
-	# guide or notches for the same pixels.
-	mat.render_priority = -1
-	quad.material_override = mat
-	var band_start := board_def.launch_z() + 0.35
-	var band_end := board_def.first_row_z - 0.35
-	# Rotate an extra 180 around Z after the lay-down so the art faces the
-	# player upright (same correction the number labels use).
-	quad.rotation_degrees = Vector3(-90, 0, 180)
-	quad.position = Vector3(0, 0.006, (band_start + band_end) / 2.0)
-	board.add_child(quad)
-	_add_side_deck_art()
-
-
-func _add_side_deck_art() -> void:
-	# The same emblem on both cabinet side faces, centered: visible when the
-	# camera orbits to the sides. 0 disables.
-	var art := board_def.deck_art_texture()
-	if art == null or board_def.deck_art_side_width <= 0.0:
-		return
-	var skirt_y := -board_def.skirt_height / 2.0 - board_def.thickness / 2.0
-	var x := board_def.width / 2.0 + board_def.wall_thickness + 0.005
-	for side in [-1.0, 1.0]:
-		var quad := MeshInstance3D.new()
-		var q := QuadMesh.new()
-		q.size = Vector2(board_def.deck_art_side_width, board_def.deck_art_side_width)
-		quad.mesh = q
-		var mat := StandardMaterial3D.new()
-		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		mat.albedo_texture = art
-		quad.material_override = mat
-		# Face outward: +X normal on the right side, -X on the left.
-		quad.rotation_degrees = Vector3(0, 90.0 * side, 0)
-		quad.position = Vector3(side * x, skirt_y, 0.0)
-		board.add_child(quad)
+	mat.render_priority = render_priority
+	return mat
 
 
 func _add_fair_bulbs() -> void:
 	# Fair bulbs along the top edges of the side and back walls (never the
-	# player edge: marbles roll back through it). Visual only, shared mesh.
+	# player edge: marbles roll back through it). One unit repeated along the
+	# def's edges, so it stays runtime content under the scene's Bulbs
+	# container. Visual only, shared mesh.
 	var bulb_mesh := SphereMesh.new()
 	bulb_mesh.radius = 0.05
 	bulb_mesh.height = 0.1
@@ -2060,7 +2014,7 @@ func _place_bulb(pos: Vector3, mesh: SphereMesh) -> void:
 	bulb.mesh = mesh
 	bulb.material_override = bulb_on_mat
 	bulb.position = pos
-	board.add_child(bulb)
+	bulb_root.add_child(bulb)
 	bulbs.append(bulb)
 
 
@@ -2130,7 +2084,7 @@ func _add_chest(pos: Vector3) -> void:
 	mesh_i.position.y = CHEST_SIZE.y / 2.0
 	chest.add_child(mesh_i)
 	chest.position = pos
-	board.add_child(chest)
+	chest_root.add_child(chest)
 	chests.append({"pos": pos, "opened": false, "node": chest})
 
 
