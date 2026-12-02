@@ -12,7 +12,7 @@ const PHASE_WIN := 5
 
 const MENU_SCENE := "res://scenes/menu/menu.tscn"
 const BOARD_SCENE := "res://scenes/board/board.tscn"
-const SHOP_SCENE := "res://scenes/shop/shop.tscn"
+const SHOP_SCENE := "res://scenes/shop/shop_ui.tscn"
 const RESULT_SCENE := "res://scenes/run/result.tscn"
 const WIN_SCENE := "res://scenes/run/win.tscn"
 

@@ -10,7 +10,11 @@ extends Control
 
 var _label_money: Label
 var _label_caps: Label
+var _label_subtitle: Label
+var _label_pack_price: Label
+var _label_reroll_price: Label
 var _label_msg: Label
+var _msg_strip: PanelContainer
 var _stock_box: GridContainer
 var _inventory_list: VBoxContainer
 var _info_panel: PanelContainer
@@ -24,106 +28,43 @@ var _orb_cache := {}
 
 
 func _ready() -> void:
-	_build()
-
-
-func _build() -> void:
-	var background := ColorRect.new()
-	background.color = Color("120a26")
-	background.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	add_child(background)
-
-	# The whole screen scrolls on short windows (mobile portrait); on the
-	# full 1920x1080 canvas it fits exactly.
-	var outer := ScrollContainer.new()
-	outer.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	outer.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	add_child(outer)
-
-	var frame := PanelContainer.new()
-	frame.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	var frame_style := StyleBoxFlat.new()
-	frame_style.bg_color = Color("1a0f33")
-	frame_style.content_margin_left = 40.0
-	frame_style.content_margin_right = 40.0
-	frame_style.content_margin_top = 20.0
-	frame_style.content_margin_bottom = 20.0
-	frame.add_theme_stylebox_override("panel", frame_style)
-	outer.add_child(frame)
-
-	var flow := VBoxContainer.new()
-	flow.add_theme_constant_override("separation", 16)
-	frame.add_child(flow)
-
-	_build_header(flow)
-	_build_counter(flow)
-	_build_bottom(flow)
+	# The fixed structure lives in scenes/shop/shop_ui.tscn (rework S6/S7):
+	# this _ready resolves the %Name references, wires the fixed buttons and
+	# refreshes the runtime content (stock cards, inventory rows, gates).
+	_label_money = %label_money
+	_label_caps = %label_caps
+	_label_subtitle = %label_subtitle
+	_stock_box = %stock_box
+	_inventory_list = %inventory_list
+	_msg_strip = %strip
+	_label_msg = %label_msg
+	_pack_button = %pack_button
+	_reroll_button = %reroll_button
+	_label_pack_price = %label_pack_price
+	_label_reroll_price = %label_reroll_price
+	_continue_button = %continue_button
+	%info_button.pressed.connect(_on_info_pressed)
+	%menu_button.pressed.connect(_on_menu_pressed)
+	%abandon_button.pressed.connect(_on_abandon_pressed)
+	_pack_button.pressed.connect(_on_pack_pressed)
+	_reroll_button.pressed.connect(_on_reroll_pressed)
+	_continue_button.pressed.connect(_on_continue_pressed)
+	Game.money_changed.connect(_on_money_changed)
+	_label_money.text = "$%d" % Game.money
+	_label_subtitle.text = _subtitle_text()
+	_refresh_services_prices()
+	_refresh_stock()
+	_refresh_inventory()
 	# Initial gate pass: with the money the shop opened at, buys may already
 	# be blocked (broke or full bags) and must render disabled.
 	_refresh_bottom()
-	# S3: the shop opens keyboard-first — the first enabled buy grabs focus
+	# S3: the shop opens keyboard-first - the first enabled buy grabs focus
 	# one frame later, when the tree knows the buttons.
 	_focus_first.call_deferred()
 
 
-# --- Header: bunting + title + money/caps badges ---------------------------
-
-
-func _build_header(flow: VBoxContainer) -> void:
-	var bunting := HBoxContainer.new()
-	bunting.alignment = BoxContainer.ALIGNMENT_CENTER
-	bunting.add_theme_constant_override("separation", 4)
-	for i in 13:
-		var flag := ColorRect.new()
-		flag.custom_minimum_size = Vector2(30, 22)
-		flag.color = [Color("ff6fb5"), Color("4deeea"), Color("ffe066")][i % 3]
-		# Triangle flags: a centered ColorRect column cannot taper, so the
-		# bunting reads through the color rhythm alone (M6 adds the real art).
-		bunting.add_child(flag)
-	flow.add_child(bunting)
-
-	var title := _candy_label("Tienda de la Feria", 40, Color("ffe066"))
-	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	flow.add_child(title)
-
-	var subtitle := _candy_label(_subtitle_text(), 16, Color("ff6fb5"))
-	subtitle.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	flow.add_child(subtitle)
-
-	# Money + caps badges, right-aligned over the counter (artboard top right).
-	var badges := HBoxContainer.new()
-	badges.alignment = BoxContainer.ALIGNMENT_END
-	badges.add_theme_constant_override("separation", 14)
-	_label_money = _candy_label("$%d" % Game.money, 26, Color("ffe066"))
-	_label_money.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	badges.add_child(_badge(_label_money, Color("ffe066")))
-	_label_caps = _candy_label(_caps_text(), 14, Color("cdb8ff"))
-	_label_caps.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	badges.add_child(_plain(_label_caps))
-	flow.add_child(badges)
-	Game.money_changed.connect(_on_money_changed)
-
-
-func _badge(label: Label, border: Color) -> PanelContainer:
-	var panel := PanelContainer.new()
-	var style := StyleBoxFlat.new()
-	style.bg_color = Color("241552")
-	style.border_color = border
-	style.set_border_width_all(2)
-	style.set_corner_radius_all(10)
-	style.content_margin_left = 14.0
-	style.content_margin_right = 14.0
-	style.content_margin_top = 4.0
-	style.content_margin_bottom = 4.0
-	panel.add_theme_stylebox_override("panel", style)
-	panel.add_child(label)
-	return panel
-
-
-func _plain(label: Label) -> Label:
-	return label
-
-
+## Service prices scale by block; the labels carry them (rework S9: the
+## scene holds the row, the script owns the number).
 func _subtitle_text() -> String:
 	var blocks: int = Game.BLOCKS if Game.endless_mode else Game.RUN_BLOCKS
 	return "TABLERO %d · BLOQUE %d DE %d" % [Game.current_board_in_run, Game.block, blocks]
@@ -136,17 +77,85 @@ func _caps_text() -> String:
 	)
 
 
+## Run inventory with rescue prices, one row per owned def (duplicates
+## collapse with an x count). Rows are runtime state: code-built per rework
+## S6 (only FIXED structure lives in the .tscn).
+func _refresh_inventory() -> void:
+	for child in _inventory_list.get_children():
+		child.queue_free()
+	var counts := {}
+	for def in Game.inventory:
+		counts[def.id] = int(counts.get(def.id, 0)) + 1
+	var shown := {}
+	for def in Game.inventory:
+		if shown.has(def.id):
+			continue
+		shown[def.id] = true
+		var copies := int(counts[def.id])
+		var name_text := def.display_name
+		if copies > 1:
+			name_text = "%s x%d" % [name_text, copies]
+		_inventory_list.add_child(
+			_inventory_row(def, name_text, def.effect_description(), def.price)
+		)
+	for def in Game.prizes:
+		_inventory_list.add_child(
+			_inventory_row(def, def.display_name, def.effect_description(), def.price)
+		)
+
+
+func _inventory_row(
+	def: Resource, name_text: String, desc: String, base_price: int
+) -> PanelContainer:
+	var row := PanelContainer.new()
+	var style := StyleBoxFlat.new()
+	style.bg_color = Color("241552")
+	style.border_color = Color("2e1b58")
+	style.set_border_width_all(1)
+	style.set_corner_radius_all(9)
+	style.content_margin_left = 12.0
+	style.content_margin_right = 12.0
+	style.content_margin_top = 8.0
+	style.content_margin_bottom = 8.0
+	row.add_theme_stylebox_override("panel", style)
+	var line := HBoxContainer.new()
+	line.add_theme_constant_override("separation", 10)
+	row.add_child(line)
+	var orb := TextureRect.new()
+	orb.texture = orb_for(_item_color("ITEM", def))
+	orb.custom_minimum_size = Vector2(22, 22)
+	orb.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	orb.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	line.add_child(orb)
+	var text := VBoxContainer.new()
+	text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	text.add_theme_constant_override("separation", 1)
+	line.add_child(text)
+	var name_label := _candy_label(name_text, 14, Color.WHITE)
+	text.add_child(name_label)
+	text.add_child(_candy_label(desc, 12, Color("cdb8ff")))
+	var price_buy := HBoxContainer.new()
+	price_buy.add_theme_constant_override("separation", 8)
+	line.add_child(price_buy)
+	var rescue := Economy.rescue_price(base_price, Game.block)
+	price_buy.add_child(_candy_label("$%d" % rescue, 14, Color("ff6fb5")))
+	var sell := _stall_button("VENDER", Color("2e1b58"))
+	sell.custom_minimum_size = Vector2(96, 0)
+	sell.add_theme_color_override("font_color", Color("ffe066"))
+	sell.add_theme_color_override("font_disabled_color", Color("cdb8ff"))
+	sell.add_theme_stylebox_override("normal", _button_style(Color("2e1b58")))
+	sell.add_theme_stylebox_override("hover", _button_style(Color("3a2a6e")))
+	sell.add_theme_stylebox_override("pressed", _button_style(Color("ff6fb5")))
+	sell.pressed.connect(_on_sell_pressed.bind(def))
+	line.add_child(sell)
+	return row
+
+
+func _refresh_services_prices() -> void:
+	_label_pack_price.text = "$%d" % Economy.extra_marble_pack_price(Game.block)
+	_label_reroll_price.text = "$%d" % Economy.reroll_price()
+
 # --- Counter: the four stock cards -----------------------------------------
-
-
-func _build_counter(flow: VBoxContainer) -> void:
-	_stock_box = GridContainer.new()
-	_stock_box.columns = 4
-	_stock_box.add_theme_constant_override("h_separation", 16)
-	_stock_box.add_theme_constant_override("v_separation", 16)
-	_stock_box.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	flow.add_child(_stock_box)
-	_refresh_stock()
 
 
 func _refresh_stock() -> void:
@@ -256,252 +265,6 @@ func _buy_block_reason(kind: String, price: int) -> String:
 	return "No se puede comprar"
 
 
-# --- Bottom: services + options | inventory --------------------------------
-
-
-func _build_bottom(flow: VBoxContainer) -> void:
-	var center := CenterContainer.new()
-	flow.add_child(center)
-	var columns := HBoxContainer.new()
-	columns.add_theme_constant_override("separation", 18)
-	center.add_child(columns)
-
-	var services := _shelf()
-	columns.add_child(services)
-	_build_services(services)
-
-	var inventory := _shelf()
-	columns.add_child(inventory)
-	_build_inventory(inventory)
-
-	# Bottom-center message strip (artboard pink border, yellow text).
-	var strip := PanelContainer.new()
-	strip.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
-	strip.offset_top = -64
-	strip.offset_bottom = -8
-	strip.offset_left = 500
-	strip.offset_right = -500
-	var strip_style := StyleBoxFlat.new()
-	strip_style.bg_color = Color(0.114, 0.071, 0.251, 0.94)
-	strip_style.border_color = Color("ff6fb5")
-	strip_style.set_border_width_all(2)
-	strip_style.set_corner_radius_all(10)
-	strip.add_theme_stylebox_override("panel", strip_style)
-	_label_msg = _candy_label("", 16, Color("ffe066"))
-	_label_msg.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	strip.add_child(_label_msg)
-	strip.visible = false
-	add_child(strip)
-
-
-func _shelf() -> PanelContainer:
-	var shelf := PanelContainer.new()
-	shelf.custom_minimum_size = Vector2(600, 0)
-	shelf.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	var style := StyleBoxFlat.new()
-	style.bg_color = Color(0.114, 0.071, 0.251, 0.8)
-	style.border_color = Color("2e1b58")
-	style.set_border_width_all(2)
-	style.set_corner_radius_all(14)
-	style.content_margin_left = 16.0
-	style.content_margin_right = 16.0
-	style.content_margin_top = 12.0
-	style.content_margin_bottom = 12.0
-	shelf.add_theme_stylebox_override("panel", style)
-	return shelf
-
-
-func _shelf_title(text: String) -> Label:
-	var title := _candy_label(text, 13, Color("4deeea"))
-	return title
-
-
-func _build_services(shelf: PanelContainer) -> void:
-	var column := VBoxContainer.new()
-	column.add_theme_constant_override("separation", 8)
-	shelf.add_child(column)
-
-	column.add_child(_shelf_title("SERVICIOS"))
-	var pack_price := Economy.extra_marble_pack_price(Game.block)
-	var pack_out: Array = []
-	column.add_child(
-		_service_row("Canica extra", "+1 comun para la run", pack_price, _on_pack_pressed, pack_out)
-	)
-	if not pack_out.is_empty():
-		_pack_button = pack_out[0]
-	var reroll_out: Array = []
-	var reroll_price := Economy.reroll_price()
-	column.add_child(
-		_service_row("Reroll", "stock nuevo", reroll_price, _on_reroll_pressed, reroll_out)
-	)
-	if not reroll_out.is_empty():
-		_reroll_button = reroll_out[0]
-
-	var options_title := _shelf_title("OPCIONES")
-	column.add_child(options_title)
-	_continue_button = _option_button("CONTINUAR →", Color("ff6fb5"), Color("120b26"))
-	_continue_button.pressed.connect(_on_continue_pressed)
-	column.add_child(_continue_button)
-	var info := _option_button("INFORMACIÓN PARTIDA", Color("241552"), Color("cdb8ff"))
-	info.pressed.connect(_on_info_pressed)
-	column.add_child(info)
-	var menu := _option_button("REGRESAR AL MENU", Color("241552"), Color("cdb8ff"))
-	menu.pressed.connect(_on_menu_pressed)
-	column.add_child(menu)
-	var abandon := _option_button("ABANDONAR", Color("241552"), Color("cdb8ff"))
-	abandon.pressed.connect(_on_abandon_pressed)
-	column.add_child(abandon)
-
-	var hint := _candy_label("← → navegar · ENTER comprar · C continuar", 11, Color("8d7fb8"))
-	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	column.add_child(hint)
-
-
-func _service_row(
-	title_text: String, desc: String, price: int, handler: Callable, button_out: Array
-) -> PanelContainer:
-	var row := PanelContainer.new()
-	var style := StyleBoxFlat.new()
-	style.bg_color = Color("241552")
-	style.border_color = Color("2e1b58")
-	style.set_border_width_all(1)
-	style.set_corner_radius_all(9)
-	style.content_margin_left = 12.0
-	style.content_margin_right = 12.0
-	style.content_margin_top = 8.0
-	style.content_margin_bottom = 8.0
-	row.add_theme_stylebox_override("panel", style)
-	var line := HBoxContainer.new()
-	line.add_theme_constant_override("separation", 10)
-	row.add_child(line)
-	var text := VBoxContainer.new()
-	text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	text.add_theme_constant_override("separation", 1)
-	line.add_child(text)
-	var name_label := _candy_label(title_text, 15, Color.WHITE)
-	text.add_child(name_label)
-	text.add_child(_candy_label(desc, 12, Color("cdb8ff")))
-	var price_buy := HBoxContainer.new()
-	price_buy.add_theme_constant_override("separation", 8)
-	line.add_child(price_buy)
-	price_buy.add_child(_candy_label("$%d" % price, 15, Color("ff6fb5")))
-	var button := _stall_button("COMPRAR", Color("ffe066"))
-	if title_text == "Reroll":
-		button.text = "REROLL"
-		button.add_theme_stylebox_override("normal", _button_style(Color("4deeea")))
-		button.add_theme_stylebox_override("hover", _button_style(Color("ff6fb5")))
-		button.add_theme_stylebox_override("pressed", _button_style(Color("ffe066")))
-		button.add_theme_stylebox_override("disabled", _button_style(Color("2e1b58")))
-	button.custom_minimum_size = Vector2(96, 0)
-	button.pressed.connect(handler)
-	price_buy.add_child(button)
-	button_out.append(button)
-	return row
-
-
-func _option_button(text: String, bg: Color, fg: Color) -> Button:
-	var button := Button.new()
-	button.text = text
-	button.add_theme_font_size_override("font_size", 15)
-	button.add_theme_color_override("font_color", fg)
-	button.add_theme_color_override("font_hover_color", Color("fff7ff"))
-	button.add_theme_stylebox_override("normal", _button_style(bg))
-	button.add_theme_stylebox_override("hover", _button_style(Color("3a2a6e")))
-	button.add_theme_stylebox_override("pressed", _button_style(Color("4deeea")))
-	return button
-
-
-func _build_inventory(shelf: PanelContainer) -> void:
-	var column := VBoxContainer.new()
-	column.add_theme_constant_override("separation", 8)
-	shelf.add_child(column)
-	column.add_child(_shelf_title("TU INVENTARIO — RESCATE: MITAD DEL PRECIO"))
-	var scroll := ScrollContainer.new()
-	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	scroll.custom_minimum_size = Vector2(0, 220)
-	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	column.add_child(scroll)
-	_inventory_list = VBoxContainer.new()
-	_inventory_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_inventory_list.add_theme_constant_override("separation", 6)
-	scroll.add_child(_inventory_list)
-	_refresh_inventory()
-
-
-func _refresh_inventory() -> void:
-	for child in _inventory_list.get_children():
-		child.queue_free()
-	var counts := {}
-	for def in Game.inventory:
-		counts[def.id] = int(counts.get(def.id, 0)) + 1
-	var shown := {}
-	for def in Game.inventory:
-		if shown.has(def.id):
-			continue
-		shown[def.id] = true
-		var copies := int(counts[def.id])
-		var name_text := def.display_name
-		if copies > 1:
-			name_text = "%s x%d" % [name_text, copies]
-		_inventory_list.add_child(
-			_inventory_row(def, name_text, def.effect_description(), def.price)
-		)
-	for def in Game.prizes:
-		_inventory_list.add_child(
-			_inventory_row(def, def.display_name, def.effect_description(), def.price)
-		)
-
-
-func _inventory_row(
-	def: Resource, name_text: String, desc: String, base_price: int
-) -> PanelContainer:
-	var row := PanelContainer.new()
-	var style := StyleBoxFlat.new()
-	style.bg_color = Color("241552")
-	style.border_color = Color("2e1b58")
-	style.set_border_width_all(1)
-	style.set_corner_radius_all(9)
-	style.content_margin_left = 12.0
-	style.content_margin_right = 12.0
-	style.content_margin_top = 8.0
-	style.content_margin_bottom = 8.0
-	row.add_theme_stylebox_override("panel", style)
-	var line := HBoxContainer.new()
-	line.add_theme_constant_override("separation", 10)
-	row.add_child(line)
-	var orb := TextureRect.new()
-	orb.texture = orb_for(_item_color("ITEM", def))
-	orb.custom_minimum_size = Vector2(22, 22)
-	orb.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	orb.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	line.add_child(orb)
-	var text := VBoxContainer.new()
-	text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	text.add_theme_constant_override("separation", 1)
-	line.add_child(text)
-	var name_label := _candy_label(name_text, 14, Color.WHITE)
-	text.add_child(name_label)
-	text.add_child(_candy_label(desc, 12, Color("cdb8ff")))
-	var price_buy := HBoxContainer.new()
-	price_buy.add_theme_constant_override("separation", 8)
-	line.add_child(price_buy)
-	var rescue := Economy.rescue_price(base_price, Game.block)
-	price_buy.add_child(_candy_label("$%d" % rescue, 14, Color("ff6fb5")))
-	var sell := _stall_button("VENDER", Color("2e1b58"))
-	sell.custom_minimum_size = Vector2(96, 0)
-	sell.add_theme_color_override("font_color", Color("ffe066"))
-	sell.add_theme_color_override("font_disabled_color", Color("cdb8ff"))
-	sell.add_theme_stylebox_override("normal", _button_style(Color("2e1b58")))
-	sell.add_theme_stylebox_override("hover", _button_style(Color("3a2a6e")))
-	sell.add_theme_stylebox_override("pressed", _button_style(Color("ff6fb5")))
-	sell.pressed.connect(_on_sell_pressed.bind(def))
-	line.add_child(sell)
-	return row
-
-
-## One rescue sale: the Game API validates the last-marble guard; the
-## inventory and stock gates rebuild and focus returns to the first enabled
-## control (artboard S3).
 func _on_sell_pressed(def: Resource) -> void:
 	var ok := false
 	if def is MarbleDef:
@@ -544,7 +307,7 @@ func _on_info_pressed() -> void:
 	column.add_child(_candy_label("INFORMACIÓN PARTIDA", 24, Color("ffe066")))
 	for line in _match_info_lines():
 		column.add_child(_candy_label(line, 15, Color("fff7ff")))
-	var close := _option_button("CERRAR", Color("241552"), Color("cdb8ff"))
+	var close: Button = _option_button("CERRAR", Color("241552"), Color("cdb8ff"))
 	close.pressed.connect(func(): _info_panel.visible = false)
 	column.add_child(close)
 	_info_panel.visible = true
@@ -679,7 +442,7 @@ func flash(text: String) -> void:
 		_msg_tween.kill()
 	_label_msg.text = text
 	_label_msg.modulate.a = 1.0
-	_label_msg.get_parent().visible = true
+	_msg_strip.visible = true
 	_msg_tween = create_tween()
 	_msg_tween.tween_interval(2.0)
 	_msg_tween.tween_property(_label_msg, "modulate:a", 0.0, 1.2)
@@ -719,6 +482,18 @@ func _item_color(kind: String, def: Resource) -> Color:
 
 
 # --- Construction ----------------------------------------------------------
+
+
+func _option_button(text: String, bg: Color, fg: Color) -> Button:
+	var button := Button.new()
+	button.text = text
+	button.add_theme_font_size_override("font_size", 15)
+	button.add_theme_color_override("font_color", fg)
+	button.add_theme_color_override("font_hover_color", Color("fff7ff"))
+	button.add_theme_stylebox_override("normal", _button_style(bg))
+	button.add_theme_stylebox_override("hover", _button_style(Color("3a2a6e")))
+	button.add_theme_stylebox_override("pressed", _button_style(Color("4deeea")))
+	return button
 
 
 func _candy_label(text: String, font_size: int, color: Color) -> Label:

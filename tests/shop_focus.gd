@@ -48,7 +48,7 @@ func _check(condition: bool, label: String) -> void:
 
 
 func _open_shop() -> Control:
-	var shop: Control = (load("res://scenes/shop/shop.tscn") as PackedScene).instantiate()
+	var shop: Control = (load("res://scenes/shop/shop_ui.tscn") as PackedScene).instantiate()
 	root.add_child(shop)
 	return shop
 
