@@ -8,8 +8,13 @@ extends CanvasLayer
 ## class to drop PLUS a decline button that takes the board's cash fallback and
 ## leaves the shelf alone (S18: no mandatory trade).
 ##
-## Built in code in the board's card style (scripts/board/hud.gd set_prizes) and
-## PROCESS_MODE_ALWAYS, because everything else is paused while it is up.
+## W3/U3 (rework S6-S9): the fixed structure — the dim, the candy panel, the
+## title and hint lines, the five icon slots and the choice column — lives in
+## scenes/run/chest_choice.tscn, editable in the Godot editor. The board
+## creates this CanvasLayer from code (ChestChoiceScript.new()), so the layer
+## loads that scene once; only the choice buttons and the slot contents are
+## runtime state. PROCESS_MODE_ALWAYS, because everything else is paused while
+## it is up.
 ##
 ## The board owns every state change; this node only shows the wheel and
 ## reports what the player decided. A headless test drives the whole flow
@@ -40,6 +45,9 @@ const SWEEP_STEPS := 22
 const TITLE := "Cofre: %s"
 const SPIN_TITLE := "Cofre"
 const SPIN_HINT := "La ruleta gira..."
+## Fixed structure of the wheel (rework S6): built and saved from the Godot
+## editor, never by .new() calls in this file.
+const SCENE_PATH := "res://scenes/run/chest_choice.tscn"
 const CHOICE_HINT := "Elegi que premio soltar, o dejalo y cobra $%d"
 ## Rarity tint of the slot orbs, so the row reads as loot and not as text.
 const RARITY_COLORS := {
@@ -78,7 +86,9 @@ var _stage: Stage = Stage.DONE
 var _rendered_origin := 0
 var _rendered_winner := -1
 var _hold_elapsed := 0.0
-var _column: VBoxContainer = null
+## The instantiated fixed structure and the nodes inside it.
+var _screen: Control = null
+var _slot_row: HBoxContainer = null
 var _choice_box: VBoxContainer = null
 
 
@@ -343,82 +353,48 @@ func _render_choice() -> void:
 # --- Build ------------------------------------------------------------------
 
 
+## Bring the fixed structure up (once) and reset it to the spin state. The
+## scene owns the panel, the labels, the slot row and the choice column
+## (rework S6); this method only loads it and clears the runtime leftovers of
+## a previous reveal.
 func _build() -> void:
-	for child in get_children():
-		remove_child(child)
-		child.queue_free()
-	slots.clear()
+	if _screen == null:
+		_load_screen()
+	title_label.text = SPIN_TITLE
+	hint_label.text = SPIN_HINT
 	buttons.clear()
 	decline_button = null
 	winner_slot = -1
-	var screen := Control.new()
-	screen.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	add_child(screen)
-	var dim := ColorRect.new()
-	dim.color = Color(0.04, 0.02, 0.1, 0.72)
-	dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	screen.add_child(dim)
-	var center := CenterContainer.new()
-	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	screen.add_child(center)
-	var panel := PanelContainer.new()
-	panel.add_theme_stylebox_override("panel", _panel_style())
-	center.add_child(panel)
-	_column = VBoxContainer.new()
-	_column.add_theme_constant_override("separation", 12)
-	panel.add_child(_column)
-	title_label = _label(SPIN_TITLE, 30, Color("ffe066"))
-	_column.add_child(title_label)
-	hint_label = _label(SPIN_HINT, 18, Color("cdb8ff"))
-	_column.add_child(hint_label)
-	_column.add_child(_slot_row())
-	_choice_box = VBoxContainer.new()
-	_choice_box.add_theme_constant_override("separation", 10)
+	for child in _choice_box.get_children():
+		_choice_box.remove_child(child)
+		child.queue_free()
 	_choice_box.hide()
-	_column.add_child(_choice_box)
 
 
-## The row of icon slots: one card per slot, an orb tinted by the loot rarity
-## and the prize name under it. Built once; _render_slots only repaints them.
-func _slot_row() -> HBoxContainer:
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 10)
-	row.alignment = BoxContainer.ALIGNMENT_CENTER
-	for i in SLOT_COUNT:
-		var card := PanelContainer.new()
-		card.custom_minimum_size = Vector2(118, 104)
-		card.add_theme_stylebox_override("panel", _slot_style(false))
-		var column := VBoxContainer.new()
-		column.add_theme_constant_override("separation", 6)
-		column.alignment = BoxContainer.ALIGNMENT_CENTER
-		card.add_child(column)
-		var orb := Panel.new()
-		orb.custom_minimum_size = Vector2(52, 52)
-		orb.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-		orb.add_theme_stylebox_override("panel", _orb_style(null))
-		column.add_child(orb)
-		var glyph := _label("?", 24, GLYPH_COLOR)
-		glyph.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-		glyph.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-		orb.add_child(glyph)
-		var name_label := _label("?", 13, Color.WHITE)
-		name_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		column.add_child(name_label)
-		row.add_child(card)
-		(
-			slots
-			. append(
-				{
-					"def": null,
-					"card": card,
-					"orb": orb,
-					"glyph": glyph,
-					"label": name_label,
-					"winner": false,
-				}
-			)
+## Instantiate the authored wheel and point the test-facing members at the
+## nodes inside it, resolved by %Name (S8), so the tree can be reorganised in
+## the editor without touching this file.
+func _load_screen() -> void:
+	_screen = (load(SCENE_PATH) as PackedScene).instantiate() as Control
+	add_child(_screen)
+	title_label = _screen.get_node("%title_label")
+	hint_label = _screen.get_node("%hint_label")
+	_slot_row = _screen.get_node("%slot_row")
+	_choice_box = _screen.get_node("%choice_box")
+	slots.clear()
+	for card in _slot_row.get_children():
+		# Each slot card is fixed structure; only its def, glyph and style
+		# follow the state (_render_slots).
+		slots.append(
+			{
+				"def": null,
+				"card": card,
+				"orb": card.find_child("Orb", true, false),
+				"glyph": card.find_child("Glyph", true, false),
+				"label": card.find_child("Name", true, false),
+				"winner": false,
+			}
 		)
-	return row
 
 
 ## The letter inside the orb: the prize name's initial, so two orbs of the same
@@ -430,17 +406,6 @@ func _glyph(def: PrizeDef) -> String:
 
 
 # --- Card style (scripts/board/hud.gd set_prizes colors) --------------------
-
-
-func _label(text: String, font_size: int, color: Color) -> Label:
-	var label := Label.new()
-	label.text = text
-	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	label.add_theme_font_size_override("font_size", font_size)
-	label.add_theme_color_override("font_color", color)
-	label.add_theme_color_override("font_outline_color", Color("120b26"))
-	label.add_theme_constant_override("outline_size", 6)
-	return label
 
 
 func _prize_button(text: String) -> Button:
@@ -474,16 +439,6 @@ func _orb_style(def: PrizeDef) -> StyleBoxFlat:
 	var style := StyleBoxFlat.new()
 	style.bg_color = RARITY_COLORS.get(rarity, Color("cdb8ff"))
 	style.set_corner_radius_all(26)
-	return style
-
-
-func _panel_style() -> StyleBoxFlat:
-	var style := _card_style(Color("ff6fb5"))
-	style.set_corner_radius_all(20)
-	style.content_margin_left = 40
-	style.content_margin_right = 40
-	style.content_margin_top = 32
-	style.content_margin_bottom = 32
 	return style
 
 
