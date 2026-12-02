@@ -1,10 +1,12 @@
 class_name ObjectiveState
 extends RefCounted
-## Runtime view of one board's objective (design-decisions-v2.md D9): the
-## board owns one instance and asks it after every score change, the
-## winnability checker replays it over simulated throws. Invalid objective
-## data degrades to threshold semantics here, so a bad .tres never crashes
-## a run — it just plays like today's boards.
+## Runtime view of one board's objective (design-decisions-v2.md D9, rework
+## design-decisions-v3.md R3): the board owns one instance and asks it after
+## every score change, the winnability checker replays it over simulated
+## throws. Since the rework, the read is "is the jackpot live" (R3): the
+## board's defeat depends only on the run's rising minimum, never on this
+## pattern's precision. Invalid objective data degrades to threshold
+## semantics here, so a bad .tres never crashes a run.
 
 ## Math rules a MATH objective accepts; anything else falls back to
 ## threshold.
@@ -110,26 +112,26 @@ func target_text() -> String:
 	return text
 
 
-## The objective as the board-start cue announces it (one line, Spanish
-## UI convention of this project).
+## The jackpot as the board-start cue announces it (rework R3: an exact or
+## pattern objective is an optional in-board reward, never the defeat).
 func announce_text() -> String:
 	match _kind:
 		BoardDef.ObjectiveKind.EXACT:
-			return "Objetivo exacto: termina con %d puntos" % _target
+			return "Jackpot: termina con %d puntos" % _target
 		BoardDef.ObjectiveKind.RANGE:
-			return "Objetivo rango: termina entre %d y %d puntos" % [_range_min, _range_max]
+			return "Jackpot: termina entre %d y %d puntos" % [_range_min, _range_max]
 		BoardDef.ObjectiveKind.LIST:
 			var goals: Array[String] = []
 			for goal in _goals:
 				goals.append("=%d" % goal)
-			return "Objetivo lista: suma %s en orden" % " y ".join(goals)
+			return "Jackpot: suma %s en orden" % " y ".join(goals)
 		BoardDef.ObjectiveKind.ANY:
 			var any_goals: Array[String] = []
 			for goal in _goals:
 				any_goals.append(str(goal))
-			return "Objetivo cualquiera: termina con %s puntos" % " o ".join(any_goals)
+			return "Jackpot: termina con %s puntos" % " o ".join(any_goals)
 		BoardDef.ObjectiveKind.MATH:
-			return "Objetivo %s: puntaje %s de al menos %d" % [rule_label(), rule_label(), _target]
+			return "Jackpot %s: al menos %d" % [rule_label(), _target]
 	return ""
 
 

@@ -160,7 +160,7 @@ func _def(kind: int, target: int, goals: Array = [], rule: StringName = &"even")
 	return def
 
 
-# --- (c) Board scene wiring per kind (S1, S3, S7) ---------------------------
+# --- (c) Board scene wiring in the rework (S2, S5, R3) ----------------------
 
 
 ## Open a board inside a run over a def mutated in memory to carry the
@@ -172,7 +172,8 @@ func _open_kind_board(
 	goals: Array = [],
 	rule: StringName = &"even",
 	range_min := 0,
-	range_max := 0
+	range_max := 0,
+	jackpot := 0
 ) -> Node:
 	game.start_run()
 	game.current_board_in_run = 1
@@ -183,6 +184,7 @@ func _open_kind_board(
 	def.objective_rule = rule
 	def.objective_range_min = range_min
 	def.objective_range_max = range_max
+	def.jackpot_reward = jackpot
 	var board: Node3D = (load("res://scenes/board/board.tscn") as PackedScene).instantiate()
 	root.add_child(board)
 	await physics_frame
@@ -196,6 +198,8 @@ func _reset_def() -> void:
 	def.objective_goals.clear()
 	def.objective_range_min = 0
 	def.objective_range_max = 0
+	def.jackpot_reward = 0
+	def.jackpot_desc = ""
 
 
 func _text(node: Node, label_name: String) -> String:
@@ -206,134 +210,93 @@ func _text(node: Node, label_name: String) -> String:
 
 
 func _test_board_wiring() -> void:
-	# EXACT: the HUD names the kind, the exact total wins, an overshoot
-	# does NOT win instantly (S3) and loses only when shots run out.
-	var board = await _open_kind_board(BoardDef.ObjectiveKind.EXACT, 50)
+	# REWORK R3: the exact objective is an optional jackpot. The target line
+	# shows the run's rising minimum (60 on board 1), the effects line
+	# announces the jackpot, and reaching the exact total pays the reward
+	# WITHOUT winning or ending the board.
+	var board = await _open_kind_board(BoardDef.ObjectiveKind.EXACT, 50, [], &"even", 0, 0, 4)
 	_check(
-		_text(board.hud, "label_target") == "0 / =50",
-		"exact HUD should read '0 / =50', got '%s'" % _text(board.hud, "label_target")
+		_text(board.hud, "label_target") == "0 / 60",
+		"exact board HUD should read the minimum '0 / 60', got '%s'"
+		% _text(board.hud, "label_target")
 	)
 	_check(
-		_text(board.hud, "label_board_effects").contains("exacto"),
+		_text(board.hud, "label_board_effects").contains("Jackpot: termina con 50"),
 		(
-			"exact board should announce its objective, got '%s'"
+			"exact board should announce the jackpot, got '%s'"
 			% _text(board.hud, "label_board_effects")
 		)
 	)
+	var money_before: int = game.money
 	root.get_node("EventBus").embed.emit(0, 50)
 	await physics_frame
+	_check(board.score_engine.total == 50, "exact embed should score 50")
 	_check(
-		board.score_engine.total == 50,
-		"exact embed should score 50, got %d" % board.score_engine.total
+		game.money == money_before + 4,
+		"the exact jackpot should pay $4, got +%d" % [game.money - money_before]
 	)
-	_check(board.board_result_sent, "exact total 50 should win the board")
+	_check(not board.board_result_sent, "hitting the exact pattern must NOT win the board")
+	_check(board.jackpot_paid, "the board should hold the jackpot until the pattern breaks")
+	# Overshoot past the pattern (total 110 > 50) on the run minimum (60:
+	# the curve is positional, it does not follow the def target): the win
+	# is the minimum, so the board wins both ways — the message is the one
+	# score-math message the win path prints.
+	root.get_node("EventBus").embed.emit(0, 60)
+	await physics_frame
+	_check(
+		board.board_result_sent,
+		"the run minimum wins when overshooting the exact pattern"
+	)
 	board.queue_free()
 	await physics_frame
 
-	board = await _open_kind_board(BoardDef.ObjectiveKind.EXACT, 50)
+	# The minimum is the win path, independent of the pattern: an exact
+	# def without reward wins by minimum too.
+	board = await _open_kind_board(BoardDef.ObjectiveKind.EXACT, 100, [], &"even", 0, 0, 0)
 	root.get_node("EventBus").embed.emit(0, 60)
 	await physics_frame
-	_check(board.score_engine.total == 60, "overshoot embed should score 60")
-	_check(not board.board_result_sent, "overshoot 60 over =50 should NOT win instantly (S3)")
+	_check(board.board_result_sent, "reaching the rising minimum should win the exact board")
+	board.queue_free()
+	await physics_frame
+
+	# Defeat: ammo runs out UNDER the minimum (rework S2 loss path).
+	board = await _open_kind_board(BoardDef.ObjectiveKind.EXACT, 100, [], &"even", 0, 0, 0)
+	root.get_node("EventBus").embed.emit(0, 30)
+	await physics_frame
+	_check(not board.board_result_sent, "a total under the minimum should keep playing")
 	board.shots_left = 0
 	board._round_over()
 	await physics_frame
-	_check(board.board_result_sent, "overshoot with no shots left should lose the board")
+	_check(board.board_result_sent, "out of marbles under the minimum should lose the board")
 	_check(
-		_text(board.hud, "label_final").contains("=50"),
-		"exact defeat should name the missed objective, got '%s'" % _text(board.hud, "label_final")
+		_text(board.hud, "label_final").contains("de 60 necesarios"),
+		"exact defeat should name the minimum, got '%s'" % _text(board.hud, "label_final")
 	)
 	board.queue_free()
 	await physics_frame
 
-	# RANGE: HUD shows the inclusive bounds.
-	board = await _open_kind_board(BoardDef.ObjectiveKind.RANGE, 50, [], &"even", 40, 60)
+	# RANGE: the jackpot is the band; the HUD still shows the plain minimum.
+	board = await _open_kind_board(BoardDef.ObjectiveKind.RANGE, 50, [], &"even", 40, 60, 5)
 	_check(
-		_text(board.hud, "label_target") == "0 / 40-60",
-		"range HUD should read '0 / 40-60', got '%s'" % _text(board.hud, "label_target")
+		_text(board.hud, "label_target") == "0 / 60",
+		"range board HUD should read the minimum, got '%s'" % _text(board.hud, "label_target")
 	)
+	var band_money_before: int = game.money
 	root.get_node("EventBus").embed.emit(0, 55)
 	await physics_frame
-	_check(board.board_result_sent, "range total 55 inside 40-60 should win")
+	_check(
+		game.money == band_money_before + 5,
+		"the range band should pay the jackpot, got +%d" % [game.money - band_money_before]
+	)
+	_check(not board.board_result_sent, "inside the band is still under the minimum")
 	board.queue_free()
 	await physics_frame
 
-	# LIST: HUD tracks the next goal; hitting all goals in order wins.
-	board = await _open_kind_board(BoardDef.ObjectiveKind.LIST, 0, [20, 40])
-	_check(
-		_text(board.hud, "label_target") == "0 / =20",
-		"list HUD should read '0 / =20', got '%s'" % _text(board.hud, "label_target")
-	)
-	root.get_node("EventBus").embed.emit(0, 15)
-	await physics_frame
-	_check(
-		_text(board.hud, "label_target") == "15 / =20",
-		"list HUD should still ask for =20 at 15, got '%s'" % _text(board.hud, "label_target")
-	)
-	_check(not board.board_result_sent, "list 15 should not hit =20")
-	root.get_node("EventBus").embed.emit(0, 5)
-	await physics_frame
-	_check(
-		_text(board.hud, "label_target") == "20 / =40",
-		(
-			"list HUD should advance to =40 after hitting =20, got '%s'"
-			% _text(board.hud, "label_target")
-		)
-	)
-	root.get_node("EventBus").embed.emit(0, 20)
-	await physics_frame
-	_check(board.board_result_sent, "list =20 then =40 should win")
-	board.queue_free()
-	await physics_frame
-
-	# ANY: HUD lists every winning total; hitting any one of them wins.
-	board = await _open_kind_board(BoardDef.ObjectiveKind.ANY, 0, [30, 60])
-	_check(
-		_text(board.hud, "label_target") == "0 / =30/60",
-		"any HUD should read '0 / =30/60', got '%s'" % _text(board.hud, "label_target")
-	)
-	_check(
-		_text(board.hud, "label_board_effects").contains("30"),
-		(
-			"any board should announce its winning totals, got '%s'"
-			% _text(board.hud, "label_board_effects")
-		)
-	)
-	root.get_node("EventBus").embed.emit(0, 25)
-	await physics_frame
-	_check(not board.board_result_sent, "any 25 outside the set should not win")
-	root.get_node("EventBus").embed.emit(0, 35)
-	await physics_frame
-	_check(
-		board.score_engine.total == 60,
-		"any embeds should accumulate, got %d" % board.score_engine.total
-	)
-	_check(board.board_result_sent, "any total 60 hitting the set should win")
-	board.queue_free()
-	await physics_frame
-
-	# MATH: HUD names the rule; even rule wins on an even total past the
-	# minimum, never on an odd one.
-	board = await _open_kind_board(BoardDef.ObjectiveKind.MATH, 20, [], &"even")
-	_check(
-		_text(board.hud, "label_target").contains("par"),
-		"math HUD should name the rule, got '%s'" % _text(board.hud, "label_target")
-	)
-	root.get_node("EventBus").embed.emit(0, 21)
-	await physics_frame
-	_check(not board.board_result_sent, "math odd 21 should not win an even board")
-	root.get_node("EventBus").embed.emit(0, 1)
-	await physics_frame
-	_check(board.board_result_sent, "math even 22 past minimum 20 should win")
-	board.queue_free()
-	await physics_frame
-
-	# THRESHOLD semantics are untouched: scaled target, plain HUD line.
+	# THRESHOLD: the plain minimum board, no jackpot. Reset the def first —
+	# the ContentDB cache still carries the range mutation from above.
+	_reset_def()
 	game.start_run()
 	game.current_board_in_run = 1
-	var def: BoardDef = content.board_def(0)
-	def.objective_kind = BoardDef.ObjectiveKind.THRESHOLD
-	def.objective_target = 60
 	var plain: Node3D = (load("res://scenes/board/board.tscn") as PackedScene).instantiate()
 	root.add_child(plain)
 	await physics_frame
@@ -349,9 +312,9 @@ func _test_board_wiring() -> void:
 		)
 	)
 	_check(
-		not _text(plain.hud, "label_board_effects").contains("Objetivo"),
+		not _text(plain.hud, "label_board_effects").contains("Jackpot"),
 		(
-			"threshold board should not announce a special objective, got '%s'"
+			"a threshold board should not announce a jackpot, got '%s'"
 			% _text(plain.hud, "label_board_effects")
 		)
 	)
@@ -484,7 +447,7 @@ func _test_matrix_and_traps() -> void:
 	_reset_matrix_def()
 
 
-# --- (e) Winnability checker (D12, S6) --------------------------------------
+# --- (e) Winnability checker (D12, rework R5: threshold only) ----------------
 
 
 func _test_winnability_checker() -> void:
@@ -535,45 +498,12 @@ func _test_winnability_checker() -> void:
 	_check(not report.winnable, "a board of only traps is not winnable")
 	def.trap_holes.clear()
 
-	# Unreachable exact target: no hole combination hits =95.
-	def.objective_kind = BoardDef.ObjectiveKind.EXACT
-	def.objective_target = 95
+	# The boss-step minimum (300 x block factor) is beyond a bare baseline
+	# inventory: the run relies on the shop economy, so the checker keeps
+	# proving the low baseline pattern as an informational guard.
+	def.objective_target = 300
 	report = BoardChecker.check(def)
-	_check(not report.winnable, "exact =95 over {10,20,30,50} should be unwinnable")
-	_check(report.reason != "", "an unwinnable board should explain why")
-
-	# Reachable exact target with a reachable-by-2 example.
-	def.objective_target = 100
-	report = BoardChecker.check(def)
-	_check(report.winnable, "exact =100 over {10,20,30,50} should be winnable")
-	_check(
-		_sum(report.example) == 100,
-		"exact example should sum exactly 100, got %d" % _sum(report.example)
-	)
-
-	# Goal list: goals must be hit in order by cumulative totals.
-	def.objective_kind = BoardDef.ObjectiveKind.LIST
-	def.objective_goals.assign([20, 50])
-	report = BoardChecker.check(def)
-	_check(report.winnable, "list =20 then =50 over {10,20,30,50} should be winnable")
-	_check(
-		_sum(report.example) == 50, "list example should end at 50, got %d" % _sum(report.example)
-	)
-
-	# Math rule: even target reachable.
-	def.objective_kind = BoardDef.ObjectiveKind.MATH
-	def.objective_rule = &"even"
-	def.objective_target = 20
-	report = BoardChecker.check(def)
-	_check(report.winnable, "math even >=20 should be winnable")
-
-	# Range bounds reachable.
-	def.objective_kind = BoardDef.ObjectiveKind.RANGE
-	def.objective_range_min = 90
-	def.objective_range_max = 110
-	report = BoardChecker.check(def)
-	_check(report.winnable, "range 90-110 over {10,20,30,50} should be winnable")
-	_reset_def()
+	_check(report.reason != "", "an unreachable baseline board should explain why")
 
 
 ## Row score of the classic def (data accessor for the fallback checks).

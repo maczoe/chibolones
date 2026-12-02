@@ -94,21 +94,21 @@ func set_score(value: int) -> void:
 
 
 ## Run objective for this board. Boards played without a run (headless
-## tests) pass 0 and no state, and show no objective stat. A D9 state
-## renders its own target line ("=50", "40-60", "par >=20").
+## tests) pass 0 and no state, and show no objective stat. The rework (S2)
+## shows the RISING MINIMUM as the target line for every board; a pattern
+## (D9 kind) renders only as the optional jackpot announce in the effects
+## line, never as the win condition.
 func set_target(value: int, state: ObjectiveState = null) -> void:
 	_objective = value
 	_objective_state = state
 	progress_bar.max_value = maxi(value, 1)
 	_update_objective()
 	var card := label_target.get_parent().get_parent()
-	card.visible = value > 0 or state != null
+	card.visible = value > 0
 
 
 func _update_objective() -> void:
 	var target_text := str(_objective)
-	if _objective_state != null:
-		target_text = _objective_state.target_text()
 	label_target.text = "%d / %s" % [_score, target_text]
 	progress_bar.value = _score
 

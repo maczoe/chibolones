@@ -126,6 +126,10 @@ var run_objective := 0
 ## HUD target line and the defeat label all read this one state, so every
 ## objective kind lives in exactly one place.
 var objective_state: ObjectiveState = null
+## REWORK R3: the optional jackpot's own state. True once paid this board;
+## a pattern break (score bending past the exact target) re-arms it, so a
+## re-satisfying climb pays again instead of losing the bonus forever.
+var jackpot_paid := false
 ## The win/loss of this board was already reported to the Game run flow.
 var board_result_sent := false
 var launch_marker: MeshInstance3D
@@ -193,16 +197,16 @@ func _ready() -> void:
 	# opened without a run (headless tests) has no objective and keeps the
 	# plain round-over overlay.
 	if _inventory_mode():
-		# D9: threshold keeps the block scaling; the other kinds are absolute
-		# (scaling an exact target would break the designed matrix).
-		if board_def.objective_kind == BoardDef.ObjectiveKind.THRESHOLD:
-			run_objective = Game.objective_for_board(
-				Game.current_board_in_run,
-				board_def.objective_target if board_def.objective_target > 0 else 60
-			)
-		else:
-			run_objective = board_def.objective_target
-		objective_state = ObjectiveState.for_def(board_def, run_objective)
+		# R3: every run board is won at the run's rising minimum, whatever
+		# kind the def builds; an exact/pattern objective only adds the
+		# optional jackpot pattern on top of it.
+		run_objective = Game.objective_for_board(
+			Game.current_board_in_run,
+			board_def.objective_target if board_def.objective_target > 0 else 60
+		)
+		# The pattern (kinds beyond THRESHOLD) stays unscaled: its number is
+		# a raw jackpot (EXACT =21), never a defeat.
+		objective_state = ObjectiveState.for_def(board_def)
 		# S5: the ammo is the whole run inventory again. The ammo is the throw
 		# budget (S9), so rules.shots_per_board stays untouched for the boards
 		# played without a run. Globo's extra throw joins the budget (W3).
@@ -1164,10 +1168,13 @@ func _round_over() -> void:
 	if board_result_sent:
 		return
 	var possible: int = shots_total * board_def.row_scores[board_def.rows - 1]
-	if objective_state != null and not objective_state.evaluate(score_engine.total):
-		# Run board lost: the shots ran out without the objective satisfied
-		# (D9: an overshoot never loses instantly — it only fails here), so
-		# the run is over. Game owns the run summary screen.
+	# REWORK R3: the defeat condition is the run's rising minimum only. An
+	# exact/pattern objective (EXACT/RANGE/MATH/...) never loses a board:
+	# falling under the minimum while out of marbles is the one loss path.
+	var under_minimum := score_engine.total < run_objective
+	if under_minimum and Game.in_run():
+		# Run board lost: the ammo ran out under the minimum (rework S2: an
+		# overshoot can't lose; a rising minimum can only fail this way).
 		board_result_sent = true
 		hud.show_defeat(score_engine.total, _objective_label())
 		EventBus.board_ended.emit(score_engine.total)
@@ -1178,18 +1185,52 @@ func _round_over() -> void:
 
 
 ## D9: any score change re-evaluates the run objective right away (the
-## flight-frame check stays as a safety net for exotic paths).
+## flight-frame check stays as a safety net for exotic paths). The rework
+## jackpot rides the same signal: one check per score change, paid once
+## per board unless the pattern breaks and re-satisfies.
 func _on_score_changed(_total: int) -> void:
 	_run_win_reached()
+	_check_jackpot()
+
+
+## REWORK R3: the optional in-board jackpot. When the def carries an
+## exact/pattern objective (EXACT/RANGE/MATH/...) and jackpot_reward > 0,
+## satisfying the pattern pays the reward on the spot — announced, without
+## winning or losing the board. Overshoot voids the pattern like today's
+## exact play would miss it, so a later drop re-arms the payout.
+func _check_jackpot() -> void:
+	if objective_state == null or board_def == null or board_def.jackpot_reward <= 0:
+		return
+	var satisfied: bool = (
+		objective_state.kind() != BoardDef.ObjectiveKind.THRESHOLD
+		and objective_state.evaluate(score_engine.total)
+	)
+	if satisfied and not jackpot_paid:
+		jackpot_paid = true
+		var reward: int = board_def.jackpot_reward
+		if Game.in_run():
+			Game.money += reward
+			Game.money_changed.emit(Game.money)
+		hud.flash(
+			"JACKPOT %s: +$%d"
+			% [objective_state.target_text(), reward],
+		)
+	elif not satisfied and jackpot_paid:
+		# The pattern broke (a consumable bent the score, an embed pushed
+		# past the exact total): re-arm so a re-satisfying climb pays again —
+		# the player regains the pending bonus rather than losing it forever.
+		jackpot_paid = false
 
 
 ## Run objective reached during the throw. The remaining marbles are frozen
 ## and freed here, and Game is called one frame later so the physics frame
 ## finishes before the scene changes to the shop.
 func _run_win_reached() -> bool:
-	if board_result_sent or objective_state == null:
+	if board_result_sent or run_objective <= 0:
 		return false
-	if not objective_state.evaluate(score_engine.total):
+	# REWORK R3: the win is the run's rising minimum, never the exact
+	# pattern — the def's pattern is the optional jackpot (S2/S5).
+	if score_engine.total < run_objective:
 		return false
 	board_result_sent = true
 	for marble in active_marbles.duplicate():
@@ -1462,17 +1503,20 @@ func _effects_line() -> String:
 	for modifier in active_modifiers():
 		if modifier != null:
 			lines.append("%s: %s" % [modifier.display_name, modifier.description])
-	if objective_state != null and objective_state.kind() != BoardDef.ObjectiveKind.THRESHOLD:
+	if (
+		objective_state != null
+		and objective_state.kind() != BoardDef.ObjectiveKind.THRESHOLD
+		and board_def != null
+		and board_def.jackpot_reward > 0
+	):
 		lines.append(objective_state.announce_text())
 	return "\n".join(lines)
 
 
-## The objective as the HUD and defeat overlay name it: the kind's own
-## text ("=50", "40-60", "par >=20") or the plain threshold number.
+## The objective as the HUD and defeat overlay name it: the rising minimum
+## (rework S2), the one number the player climbs to.
 func _objective_label() -> String:
-	if objective_state == null:
-		return str(run_objective)
-	return objective_state.target_text()
+	return str(run_objective)
 
 
 ## The board's active bonificadores, asked by ScoreEngine for their score

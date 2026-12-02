@@ -38,9 +38,11 @@ const BASELINE_SHOTS := 5
 ## Check one board def against the baseline marble set. Breadth-first over
 ## (cumulative total, list-goal progress) states — one state per pair, so
 ## LIST boards search sequences (goal order matters), not just totals.
-static func check(def: BoardDef, max_shots: int = BASELINE_SHOTS) -> Report:
+## `target_override` re-aims a THRESHOLD def at another minimum (the rework
+## run curve reads it per board: Game.objective_for_board(n, target)).
+static func check(def: BoardDef, max_shots: int = BASELINE_SHOTS, target_override := -1) -> Report:
 	var report := Report.new()
-	var objective := ObjectiveState.for_def(def)
+	var objective := ObjectiveState.for_def(def, target_override)
 	var values := _hole_pool(def)
 	if values.is_empty():
 		report.reason = "every hole is a trap or scores 0: no throw can score"
@@ -111,3 +113,17 @@ static func _hole_pool(def: BoardDef) -> Array[int]:
 		values.append(value)
 	values.sort()
 	return values
+
+
+## Sum of the best `shots` baseline values the board's hole pool offers:
+## the ceiling a bare inventory can reach on this board. A run minimum
+## above this ceiling is shop-scale (the rework economy must pay for it),
+## and the CLI prints SKIP instead of failing the board.
+static func baseline_ceiling(def: BoardDef, shots: int = BASELINE_SHOTS) -> int:
+	var pool := _hole_pool(def)
+	pool.sort()
+	pool.reverse()
+	var ceiling := 0
+	for i in mini(shots, pool.size()):
+		ceiling += pool[i]
+	return ceiling

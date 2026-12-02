@@ -485,11 +485,14 @@ func board_def_index(n: int) -> int:
 	if n <= 1:
 		return 0
 	if n > BOARDS_PER_RUN:
-		# Endless: a random boss-tier def (the last def of a block). Checked
-		# before the boss branch: an endless boss number (e.g. 24) must never
-		# resolve a def index past the catalog (n - 1), only boss tiers.
+		# Endless: a random boss-tier def. Checked before the boss branch: an
+		# endless boss number (e.g. 24) must never resolve a def index past
+		# the catalog (n - 1), only boss tiers.
+		# Endless draws a boss-tier def among the RUN's four boss boards
+		# (Espejo/Iman/Mil Voces/Quinto Cinco); block 5 holds no boss of its
+		# own, so the draw pool stays inside the run's tiers.
 		var boss_tiers: Array = []
-		for block in range(1, BLOCKS + 1):
+		for block in range(1, RUN_BLOCKS + 1):
 			boss_tiers.append(block * BOARDS_PER_BLOCK - 1)
 		return boss_tiers[randi() % boss_tiers.size()]
 	if is_boss(n):

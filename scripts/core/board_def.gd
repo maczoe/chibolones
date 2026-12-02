@@ -53,27 +53,40 @@ extends Resource
 @export var skip_speed: float = 4.5
 
 @export_group("Objective")
-## How this board is won (design-decisions-v2.md D9). THRESHOLD is the
-## classic `score >= objective_target` (current behavior, scaled by the
-## run's block factor); the other kinds read their own fields below and
-## are absolute — scaling an exact target would break the designed matrix.
+## How this board plays (rework R3, design-decisions-v3.md): the win is
+## ALWAYS the run's rising minimum (threshold, scaled by the block) — a
+## loss means running out of marbles under it, never overshooting. The
+## other kinds no longer gate the board: they describe the optional
+## in-board jackpot (see the Jackpot group) computed over the score.
 enum ObjectiveKind { THRESHOLD, EXACT, RANGE, LIST, MATH, ANY }
 
 @export var objective_kind: ObjectiveKind = ObjectiveKind.THRESHOLD
-## THRESHOLD: score to reach. EXACT: the exact final score. RANGE: ignored
-## (see objective_range_min/max). LIST/ANY: ignored (see objective_goals).
-## MATH: minimum score before the rule can win.
-## 0 = no numeric objective (POC behavior). The run scales this base by the
-## block difficulty factor (Game.objective_for_board) on THRESHOLD only.
+## THRESHOLD: minimum score to reach (scaled by the run curve). EXACT: the
+## exact total that pays the jackpot. RANGE: jackpot pays inside the
+## bounds (see objective_range_min/max). LIST/ANY: ignored (see
+## objective_goals). MATH: the rule (objective_rule) past the minimum
+## (objective_target) pays the jackpot.
+## 0 = no numeric objective (POC behavior).
 @export var objective_target: int = 0
-## RANGE: inclusive bounds; invalid bounds fall back to exact of the target.
+## RANGE: inclusive bounds of the jackpot band; invalid bounds fall back
+## to exact of the target.
 @export var objective_range_min: int = 0
 @export var objective_range_max: int = 0
 ## LIST: cumulative totals to hit exactly, in order. ANY: one of
 ## these totals wins on its own (alternatives, La Escalera).
 @export var objective_goals: Array[int] = []
-## MATH: rule the final score must satisfy once the minimum is reached.
+## MATH: rule the score must satisfy once the minimum is reached
+## (even/odd/prime).
 @export var objective_rule: StringName = &"even"
+
+@export_group("Jackpot (rework R3)")
+## Money the optional jackpot pays when the objective pattern holds, once
+## per board, announced on the HUD. 0 disables the jackpot (boards whose
+## objective_kind is THRESHOLD pay nothing).
+@export var jackpot_reward: int = 0
+## How the jackpot reads in the HUD/economy lines ("", for the default
+## phrasing of every kind).
+@export var jackpot_desc: String = ""
 
 @export_group("Chests (D10)")
 ## Every board carries one fixed chest on the deck, so loot has a source on
