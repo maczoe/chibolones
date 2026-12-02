@@ -7,7 +7,7 @@ extends Node3D
 
 const MarbleFactory := preload("res://scripts/board/marble_factory.gd")
 const ScoreEngineScript := preload("res://scripts/scoring/score_engine.gd")
-const HudScript := preload("res://scripts/board/hud.gd")
+
 const ChestChoiceScript := preload("res://scripts/board/chest_choice.gd")
 const BoardThemeScript := preload("res://scripts/board/board_theme.gd")
 ## Seconds between two bonificador announcements at board start.
@@ -94,7 +94,7 @@ var throw_index := 0
 
 var board: Node3D
 var score_engine: ScoreEngine
-var hud: CanvasLayer
+var hud: Node
 ## Bonificadores of this board (BoardModifierDef). Tests and future board
 ## defs inject the list before the node enters the tree; otherwise the run
 ## asks Game for the board's modifiers.
@@ -227,7 +227,7 @@ func _ready() -> void:
 	_build_board()
 	score_engine = ScoreEngineScript.new()
 	add_child(score_engine)
-	hud = HudScript.new()
+	hud = (load("res://scenes/board/hud.tscn") as PackedScene).instantiate()
 	add_child(hud)
 	# D9: every score change re-evaluates the objective (list goals count
 	# exactly once per score change; the win never waits a flight frame).

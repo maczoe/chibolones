@@ -1,0 +1,499 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/board/hud.gd" id="1_r4y68"]
+[ext_resource type="Script" path="res://scripts/board/power_bar.gd" id="2_vg8jc"]
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_rym7n"]
+content_margin_left = 16.0
+content_margin_top = 18.0
+content_margin_right = 16.0
+content_margin_bottom = 18.0
+bg_color = Color(0.114, 0.071, 0.251, 0.97)
+border_width_right = 3
+border_color = Color(1, 0.43529412, 0.70980394, 1)
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_big51"]
+content_margin_left = 14.0
+content_margin_top = 9.0
+content_margin_right = 14.0
+content_margin_bottom = 9.0
+bg_color = Color(0.14117648, 0.08235294, 0.32156864, 1)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(1, 0.8784314, 0.4, 1)
+corner_radius_top_left = 12
+corner_radius_top_right = 12
+corner_radius_bottom_right = 12
+corner_radius_bottom_left = 12
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_m1wem"]
+bg_color = Color(0.18039216, 0.105882354, 0.34509805, 1)
+corner_radius_top_left = 4
+corner_radius_top_right = 4
+corner_radius_bottom_right = 4
+corner_radius_bottom_left = 4
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_1ayml"]
+bg_color = Color(1, 0.8784314, 0.4, 1)
+corner_radius_top_left = 4
+corner_radius_top_right = 4
+corner_radius_bottom_right = 4
+corner_radius_bottom_left = 4
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_m47w5"]
+content_margin_left = 14.0
+content_margin_top = 9.0
+content_margin_right = 14.0
+content_margin_bottom = 9.0
+bg_color = Color(0.14117648, 0.08235294, 0.32156864, 1)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(0.18039216, 0.105882354, 0.34509805, 1)
+corner_radius_top_left = 12
+corner_radius_top_right = 12
+corner_radius_bottom_right = 12
+corner_radius_bottom_left = 12
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_hp8qm"]
+content_margin_left = 14.0
+content_margin_top = 9.0
+content_margin_right = 14.0
+content_margin_bottom = 9.0
+bg_color = Color(0.14117648, 0.08235294, 0.32156864, 1)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(0.18039216, 0.105882354, 0.34509805, 1)
+corner_radius_top_left = 12
+corner_radius_top_right = 12
+corner_radius_bottom_right = 12
+corner_radius_bottom_left = 12
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_c6j7x"]
+content_margin_left = 14.0
+content_margin_top = 9.0
+content_margin_right = 14.0
+content_margin_bottom = 9.0
+bg_color = Color(0.14117648, 0.08235294, 0.32156864, 1)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(0.18039216, 0.105882354, 0.34509805, 1)
+corner_radius_top_left = 12
+corner_radius_top_right = 12
+corner_radius_bottom_right = 12
+corner_radius_bottom_left = 12
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_j1ygs"]
+content_margin_left = 14.0
+content_margin_top = 9.0
+content_margin_right = 14.0
+content_margin_bottom = 9.0
+bg_color = Color(0.14117648, 0.08235294, 0.32156864, 1)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(1, 0.43529412, 0.70980394, 1)
+corner_radius_top_left = 12
+corner_radius_top_right = 12
+corner_radius_bottom_right = 12
+corner_radius_bottom_left = 12
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_v0vic"]
+content_margin_left = 22.0
+content_margin_top = 7.0
+content_margin_right = 22.0
+content_margin_bottom = 7.0
+bg_color = Color(0.114, 0.071, 0.251, 0.92)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(1, 0.43529412, 0.70980394, 1)
+corner_radius_top_left = 12
+corner_radius_top_right = 12
+corner_radius_bottom_right = 12
+corner_radius_bottom_left = 12
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_6pqiu"]
+content_margin_left = 26.0
+content_margin_top = 8.0
+content_margin_right = 26.0
+content_margin_bottom = 8.0
+bg_color = Color(0.114, 0.071, 0.251, 0.94)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(1, 0.43529412, 0.70980394, 1)
+corner_radius_top_left = 12
+corner_radius_top_right = 12
+corner_radius_bottom_right = 12
+corner_radius_bottom_left = 12
+
+[node name="HUD" type="CanvasLayer" unique_id=1592603184]
+script = ExtResource("1_r4y68")
+
+[node name="Sidebar" type="PanelContainer" parent="." unique_id=1428645671]
+custom_minimum_size = Vector2(336, 0)
+anchors_preset = 9
+anchor_bottom = 1.0
+theme_override_styles/panel = SubResource("StyleBoxFlat_rym7n")
+
+[node name="SidebarColumn" type="VBoxContainer" parent="Sidebar" unique_id=297505479]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="label_board_title" type="Label" parent="Sidebar/SidebarColumn" unique_id=1059949686]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 24
+theme_override_colors/font_color = Color(1, 0.8784314, 0.4, 1)
+theme_override_colors/font_outline_color = Color(0.07058824, 0.043137256, 0.14901961, 1)
+theme_override_constants/outline_size = 5
+horizontal_alignment = 1
+
+[node name="ObjectiveCard" type="PanelContainer" parent="Sidebar/SidebarColumn" unique_id=464768408]
+visible = false
+layout_mode = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_big51")
+
+[node name="ObjBox" type="VBoxContainer" parent="Sidebar/SidebarColumn/ObjectiveCard" unique_id=881601659]
+layout_mode = 2
+theme_override_constants/separation = 3
+
+[node name="Header_OBJETIVO" type="Label" parent="Sidebar/SidebarColumn/ObjectiveCard/ObjBox" unique_id=1088031655]
+layout_mode = 2
+theme_override_font_sizes/font_size = 13
+theme_override_colors/font_color = Color(0.8039216, 0.72156864, 1, 1)
+theme_override_colors/font_outline_color = Color(0.07058824, 0.043137256, 0.14901961, 1)
+theme_override_constants/outline_size = 5
+text = "OBJETIVO"
+
+[node name="label_target" type="Label" parent="Sidebar/SidebarColumn/ObjectiveCard/ObjBox" unique_id=1717535511]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 31
+theme_override_colors/font_color = Color(1, 0.8784314, 0.4, 1)
+theme_override_colors/font_outline_color = Color(0.07058824, 0.043137256, 0.14901961, 1)
+theme_override_constants/outline_size = 5
+
+[node name="progress_bar" type="ProgressBar" parent="Sidebar/SidebarColumn/ObjectiveCard/ObjBox" unique_id=633858873]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 10)
+layout_mode = 2
+theme_override_styles/background = SubResource("StyleBoxFlat_m1wem")
+theme_override_styles/fill = SubResource("StyleBoxFlat_1ayml")
+show_percentage = false
+
+[node name="ScoreCard" type="PanelContainer" parent="Sidebar/SidebarColumn" unique_id=196158820]
+layout_mode = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_m47w5")
+
+[node name="ScoreBox" type="VBoxContainer" parent="Sidebar/SidebarColumn/ScoreCard" unique_id=152065815]
+layout_mode = 2
+theme_override_constants/separation = 3
+
+[node name="Header_PUNTOS" type="Label" parent="Sidebar/SidebarColumn/ScoreCard/ScoreBox" unique_id=2076418079]
+layout_mode = 2
+theme_override_font_sizes/font_size = 13
+theme_override_colors/font_color = Color(0.8039216, 0.72156864, 1, 1)
+theme_override_colors/font_outline_color = Color(0.07058824, 0.043137256, 0.14901961, 1)
+theme_override_constants/outline_size = 5
+text = "PUNTOS"
+
+[node name="label_score" type="Label" parent="Sidebar/SidebarColumn/ScoreCard/ScoreBox" unique_id=1717103491]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 31
+theme_override_colors/font_color = Color(0.3019608, 0.93333334, 0.91764706, 1)
+theme_override_colors/font_outline_color = Color(0.07058824, 0.043137256, 0.14901961, 1)
+theme_override_constants/outline_size = 5
+
+[node name="MoneyCard" type="PanelContainer" parent="Sidebar/SidebarColumn" unique_id=82207744]
+layout_mode = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_hp8qm")
+
+[node name="MoneyBox" type="VBoxContainer" parent="Sidebar/SidebarColumn/MoneyCard" unique_id=152621691]
+layout_mode = 2
+theme_override_constants/separation = 3
+
+[node name="Header_DINERO" type="Label" parent="Sidebar/SidebarColumn/MoneyCard/MoneyBox" unique_id=810034500]
+layout_mode = 2
+theme_override_font_sizes/font_size = 13
+theme_override_colors/font_color = Color(0.8039216, 0.72156864, 1, 1)
+theme_override_colors/font_outline_color = Color(0.07058824, 0.043137256, 0.14901961, 1)
+theme_override_constants/outline_size = 5
+text = "DINERO"
+
+[node name="label_money" type="Label" parent="Sidebar/SidebarColumn/MoneyCard/MoneyBox" unique_id=1477005171]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 31
+theme_override_colors/font_color = Color(1, 0.8784314, 0.4, 1)
+theme_override_colors/font_outline_color = Color(0.07058824, 0.043137256, 0.14901961, 1)
+theme_override_constants/outline_size = 5
+
+[node name="ShotsCard" type="PanelContainer" parent="Sidebar/SidebarColumn" unique_id=248505238]
+layout_mode = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_c6j7x")
+
+[node name="ShotsBox" type="VBoxContainer" parent="Sidebar/SidebarColumn/ShotsCard" unique_id=544724757]
+layout_mode = 2
+theme_override_constants/separation = 3
+
+[node name="Header_CHIBOLONES" type="Label" parent="Sidebar/SidebarColumn/ShotsCard/ShotsBox" unique_id=809480941]
+layout_mode = 2
+theme_override_font_sizes/font_size = 13
+theme_override_colors/font_color = Color(0.8039216, 0.72156864, 1, 1)
+theme_override_colors/font_outline_color = Color(0.07058824, 0.043137256, 0.14901961, 1)
+theme_override_constants/outline_size = 5
+text = "CHIBOLONES"
+
+[node name="label_shots" type="Label" parent="Sidebar/SidebarColumn/ShotsCard/ShotsBox" unique_id=1134377607]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 31
+theme_override_colors/font_color = Color(0.3019608, 0.93333334, 0.91764706, 1)
+theme_override_colors/font_outline_color = Color(0.07058824, 0.043137256, 0.14901961, 1)
+theme_override_constants/outline_size = 5
+
+[node name="label_shots_sub" type="Label" parent="Sidebar/SidebarColumn/ShotsCard/ShotsBox" unique_id=792661479]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 14
+theme_override_colors/font_color = Color(0.8039216, 0.72156864, 1, 1)
+theme_override_colors/font_outline_color = Color(0.07058824, 0.043137256, 0.14901961, 1)
+theme_override_constants/outline_size = 5
+
+[node name="Header_ENMANO↑↓CAMBIAR" type="Label" parent="Sidebar/SidebarColumn" unique_id=256077929]
+layout_mode = 2
+theme_override_font_sizes/font_size = 13
+theme_override_colors/font_color = Color(0.8039216, 0.72156864, 1, 1)
+theme_override_colors/font_outline_color = Color(0.07058824, 0.043137256, 0.14901961, 1)
+theme_override_constants/outline_size = 5
+text = "EN MANO · ↑↓ CAMBIAR"
+
+[node name="HandCard" type="PanelContainer" parent="Sidebar/SidebarColumn" unique_id=199205816]
+layout_mode = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_j1ygs")
+
+[node name="HandRow" type="HBoxContainer" parent="Sidebar/SidebarColumn/HandCard" unique_id=2601718]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="hand_orb" type="TextureRect" parent="Sidebar/SidebarColumn/HandCard/HandRow" unique_id=2132275639]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(46, 46)
+layout_mode = 2
+expand_mode = 1
+stretch_mode = 5
+
+[node name="HandText" type="VBoxContainer" parent="Sidebar/SidebarColumn/HandCard/HandRow" unique_id=729396858]
+layout_mode = 2
+theme_override_constants/separation = 2
+
+[node name="hand_name" type="Label" parent="Sidebar/SidebarColumn/HandCard/HandRow/HandText" unique_id=1747252484]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 18
+theme_override_colors/font_color = Color(1, 0.43529412, 0.70980394, 1)
+theme_override_colors/font_outline_color = Color(0.07058824, 0.043137256, 0.14901961, 1)
+theme_override_constants/outline_size = 5
+
+[node name="hand_desc" type="Label" parent="Sidebar/SidebarColumn/HandCard/HandRow/HandText" unique_id=1993737975]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(230, 0)
+layout_mode = 2
+theme_override_font_sizes/font_size = 14
+theme_override_colors/font_color = Color(0.8039216, 0.72156864, 1, 1)
+theme_override_colors/font_outline_color = Color(0.07058824, 0.043137256, 0.14901961, 1)
+theme_override_constants/outline_size = 5
+autowrap_mode = 3
+
+[node name="Header_BOLSO" type="Label" parent="Sidebar/SidebarColumn" unique_id=480441328]
+layout_mode = 2
+theme_override_font_sizes/font_size = 13
+theme_override_colors/font_color = Color(0.8039216, 0.72156864, 1, 1)
+theme_override_colors/font_outline_color = Color(0.07058824, 0.043137256, 0.14901961, 1)
+theme_override_constants/outline_size = 5
+text = "BOLSO"
+
+[node name="BagScroll" type="ScrollContainer" parent="Sidebar/SidebarColumn" unique_id=2043674286]
+custom_minimum_size = Vector2(0, 190)
+layout_mode = 2
+horizontal_scroll_mode = 0
+
+[node name="bag_list" type="VBoxContainer" parent="Sidebar/SidebarColumn/BagScroll" unique_id=673494301]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 5
+
+[node name="label_timer" type="Label" parent="Sidebar/SidebarColumn" unique_id=1303581750]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+theme_override_font_sizes/font_size = 18
+theme_override_colors/font_color = Color(1, 0.8784314, 0.4, 1)
+theme_override_colors/font_outline_color = Color(0.07058824, 0.043137256, 0.14901961, 1)
+theme_override_constants/outline_size = 5
+horizontal_alignment = 1
+
+[node name="bonus_box" type="HBoxContainer" parent="." unique_id=1905540039]
+unique_name_in_owner = true
+visible = false
+offset_left = 16.0
+offset_top = 1024.0
+offset_right = 16.0
+offset_bottom = 1024.0
+theme_override_constants/separation = 6
+
+[node name="BonusLabel" type="Label" parent="bonus_box" unique_id=1844147992]
+layout_mode = 2
+theme_override_font_sizes/font_size = 13
+theme_override_colors/font_color = Color(0.8039216, 0.72156864, 1, 1)
+theme_override_colors/font_outline_color = Color(0.07058824, 0.043137256, 0.14901961, 1)
+theme_override_constants/outline_size = 5
+text = "BONUS"
+
+[node name="prize_box" type="VBoxContainer" parent="." unique_id=841764241]
+unique_name_in_owner = true
+anchors_preset = 1
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -440.0
+offset_top = 12.0
+offset_right = -16.0
+offset_bottom = 400.0
+theme_override_constants/separation = 8
+
+[node name="consumable_box" type="VBoxContainer" parent="." unique_id=2142670220]
+unique_name_in_owner = true
+anchors_preset = 1
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -440.0
+offset_top = 410.0
+offset_right = -16.0
+offset_bottom = 700.0
+theme_override_constants/separation = 6
+
+[node name="cue_panel" type="PanelContainer" parent="." unique_id=540302069]
+unique_name_in_owner = true
+visible = false
+anchors_preset = 5
+anchor_left = 0.5
+anchor_right = 0.5
+offset_left = -430.0
+offset_top = 10.0
+offset_right = 430.0
+theme_override_styles/panel = SubResource("StyleBoxFlat_v0vic")
+
+[node name="label_board_effects" type="Label" parent="cue_panel" unique_id=1152099576]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 17
+theme_override_colors/font_color = Color(1, 0.8784314, 0.4, 1)
+theme_override_colors/font_outline_color = Color(0.07058824, 0.043137256, 0.14901961, 1)
+theme_override_constants/outline_size = 5
+horizontal_alignment = 1
+
+[node name="strip_panel" type="PanelContainer" parent="." unique_id=740181487]
+unique_name_in_owner = true
+anchors_preset = 7
+anchor_left = 0.5
+anchor_top = 1.0
+anchor_right = 0.5
+anchor_bottom = 1.0
+offset_left = -390.0
+offset_top = -104.0
+offset_right = 390.0
+offset_bottom = -12.0
+theme_override_styles/panel = SubResource("StyleBoxFlat_6pqiu")
+
+[node name="StripColumn" type="VBoxContainer" parent="strip_panel" unique_id=757164367]
+layout_mode = 2
+theme_override_constants/separation = 2
+
+[node name="label_msg" type="Label" parent="strip_panel/StripColumn" unique_id=1634661354]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 18
+theme_override_colors/font_color = Color(1, 0.8784314, 0.4, 1)
+theme_override_colors/font_outline_color = Color(0.07058824, 0.043137256, 0.14901961, 1)
+theme_override_constants/outline_size = 5
+horizontal_alignment = 1
+
+[node name="label_breakdown" type="Label" parent="strip_panel/StripColumn" unique_id=965445947]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+theme_override_font_sizes/font_size = 14
+theme_override_colors/font_color = Color(0.8039216, 0.72156864, 1, 1)
+theme_override_colors/font_outline_color = Color(0.07058824, 0.043137256, 0.14901961, 1)
+theme_override_constants/outline_size = 5
+horizontal_alignment = 1
+
+[node name="power_bar" type="Control" parent="." unique_id=1627222841]
+unique_name_in_owner = true
+visible = false
+layout_mode = 3
+anchors_preset = 7
+anchor_left = 0.5
+anchor_top = 1.0
+anchor_right = 0.5
+anchor_bottom = 1.0
+offset_left = -190.0
+offset_top = -144.0
+offset_right = 190.0
+offset_bottom = -114.0
+script = ExtResource("2_vg8jc")
+
+[node name="end_overlay" type="ColorRect" parent="." unique_id=1623647042]
+unique_name_in_owner = true
+visible = false
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+color = Color(0.08, 0.06, 0.16, 0.8)
+
+[node name="OverlayBox" type="VBoxContainer" parent="end_overlay" unique_id=1722520851]
+layout_mode = 0
+anchor_right = 1.0
+anchor_bottom = 1.0
+alignment = 1
+
+[node name="FinalTitle" type="Label" parent="end_overlay/OverlayBox" unique_id=913161748]
+layout_mode = 2
+theme_override_font_sizes/font_size = 40
+theme_override_colors/font_color = Color(1, 0.8784314, 0.4, 1)
+theme_override_colors/font_outline_color = Color(0.07058824, 0.043137256, 0.14901961, 1)
+theme_override_constants/outline_size = 8
+text = "Fin de la ronda"
+horizontal_alignment = 1
+
+[node name="label_final" type="Label" parent="end_overlay/OverlayBox" unique_id=1687448720]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 30
+theme_override_colors/font_color = Color(1, 0.43529412, 0.70980394, 1)
+theme_override_colors/font_outline_color = Color(0.07058824, 0.043137256, 0.14901961, 1)
+theme_override_constants/outline_size = 6
+horizontal_alignment = 1
+
+[node name="FinalHint" type="Label" parent="end_overlay/OverlayBox" unique_id=555193675]
+layout_mode = 2
+theme_override_font_sizes/font_size = 22
+theme_override_colors/font_color = Color(1, 1, 1, 1)
+theme_override_colors/font_outline_color = Color(0.07058824, 0.043137256, 0.14901961, 1)
+theme_override_constants/outline_size = 5
+text = "Apreta R para reiniciar"
+horizontal_alignment = 1
