@@ -3,7 +3,9 @@ extends Control
 ## loadout. The screen owns the three pickers (board with its gimmick,
 ## active prizes, starting marbles) and hands the config to
 ## Game.start_debug_run(); the board itself returns here when the match ends.
-## Built in code in the menu/shop candy style, so it stays one file.
+## W3/U3 (rework S6-S9): the fixed structure lives in
+## scenes/debug/debug_setup.tscn in the menu/shop candy style — the picker
+## rows are runtime content because they follow ContentDB.
 
 const MENU_SCENE := "res://scenes/menu/menu.tscn"
 ## Marbles a debug match starts with: the five starting marbles of a run
@@ -29,6 +31,9 @@ var label_hint: Label
 var start_button: Button
 var back_button: Button
 
+## Fixed rows the runtime pickers fill (see _build_pickers).
+var _prize_row: HFlowContainer
+var _marble_grid: GridContainer
 var _marble_labels: Dictionary = {}  # marble id -> counter label
 var _prize_buttons: Dictionary = {}  # prize id -> toggle button
 
@@ -44,7 +49,22 @@ func _ready() -> void:
 		_seed_defaults()
 	else:
 		_restore_last_config()
-	_build()
+	# The scene owns the fixed structure (rework S6): one %Name read per node
+	# the script touches, so the tree can be reorganised in the editor.
+	label_board_name = %label_board_name
+	label_gimmick = %label_gimmick
+	label_marbles = %label_marbles
+	label_prizes = %label_prizes
+	label_hint = %label_hint
+	start_button = %start_button
+	back_button = %back_button
+	_prize_row = %prize_row
+	_marble_grid = %marble_grid
+	%previous_button.pressed.connect(cycle_board.bind(-1))
+	%next_button.pressed.connect(cycle_board.bind(1))
+	back_button.pressed.connect(_on_back_pressed)
+	start_button.pressed.connect(start_match)
+	_build_pickers()
 	_refresh()
 	# Keyboard/gamepad navigation starts on the launch button, like the menu
 	# starts on JUGAR.
@@ -210,121 +230,27 @@ func _unhandled_input(event: InputEvent) -> void:
 # --- Construction ----------------------------------------------------------
 
 
-func _build() -> void:
-	var background := ColorRect.new()
-	background.color = Color("120a26")
-	background.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	add_child(background)
-
-	var center := CenterContainer.new()
-	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	add_child(center)
-
-	var panel := PanelContainer.new()
-	panel.add_theme_stylebox_override("panel", _panel_style())
-	center.add_child(panel)
-
-	# The picker content grows with every content wave (10 marbles in W3,
-	# more later): a fixed-size scroll keeps the panel inside the 1920x1080
-	# canvas no matter how long the lists get.
-	var scroll := ScrollContainer.new()
-	scroll.custom_minimum_size = Vector2(1000, 880)
-	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	panel.add_child(scroll)
-
-	var column := VBoxContainer.new()
-	column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	column.add_theme_constant_override("separation", 10)
-	scroll.add_child(column)
-
-	var title := _candy_label("MODO DEBUG", 64, Color("ffe066"))
-	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	column.add_child(title)
-
-	var subtitle := _candy_label("Una partida de un solo tablero", 24, Color("ff6fb5"))
-	subtitle.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	column.add_child(subtitle)
-
-	# Board picker: arrows cycle through every BoardDef; the name and the
-	# gimmick always stay on screen (S2).
-	column.add_child(_candy_label("Tablero", 26, Color("4deeea")))
-	var board_row := HBoxContainer.new()
-	board_row.add_theme_constant_override("separation", 12)
-	column.add_child(board_row)
-	var previous := _menu_button("<")
-	previous.custom_minimum_size = Vector2(80, 56)
-	previous.pressed.connect(cycle_board.bind(-1))
-	board_row.add_child(previous)
-	label_board_name = _candy_label("", 32, Color("ffe066"))
-	label_board_name.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	label_board_name.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	board_row.add_child(label_board_name)
-	var next := _menu_button(">")
-	next.custom_minimum_size = Vector2(80, 56)
-	next.pressed.connect(cycle_board.bind(1))
-	board_row.add_child(next)
-	label_gimmick = _candy_label("", 20, Color("ff6fb5"))
-	label_gimmick.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	label_gimmick.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	label_gimmick.custom_minimum_size = Vector2(0, 56)
-	column.add_child(label_gimmick)
-
-	# Prize picker: one toggle per PrizeDef, all off at the start.
-	column.add_child(_candy_label("Premios activos", 26, Color("4deeea")))
-	label_prizes = _candy_label("", 20, Color("cdb8ff"))
-	label_prizes.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	column.add_child(label_prizes)
-	var prize_row := HFlowContainer.new()
-	prize_row.alignment = FlowContainer.ALIGNMENT_CENTER
-	prize_row.add_theme_constant_override("h_separation", 12)
-	prize_row.add_theme_constant_override("v_separation", 8)
-	column.add_child(prize_row)
+func _build_pickers() -> void:
+	# Runtime content (rework S6): the rows are fixed, the entries follow
+	# ContentDB — one prize toggle per PrizeDef, one counter per MarbleDef.
 	for prize in ContentDB.prizes():
 		var button := _small_button("")
 		button.toggle_mode = true
 		button.pressed.connect(toggle_prize.bind(prize))
-		prize_row.add_child(button)
+		_prize_row.add_child(button)
 		_prize_buttons[prize.id] = button
-
-	# Marble picker: a counter per MarbleDef, five slots in total (S3).
-	column.add_child(_candy_label("Canicas iniciales", 26, Color("4deeea")))
-	label_marbles = _candy_label("", 20, Color("cdb8ff"))
-	label_marbles.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	column.add_child(label_marbles)
-	var grid := GridContainer.new()
-	grid.columns = 3
-	grid.add_theme_constant_override("h_separation", 10)
-	grid.add_theme_constant_override("v_separation", 6)
-	column.add_child(grid)
 	for marble in ContentDB.marbles():
 		var minus := _small_button("-")
 		minus.pressed.connect(change_marble.bind(marble, -1))
-		grid.add_child(minus)
+		_marble_grid.add_child(minus)
 		var count := _candy_label("", 22, Color("fff7ff"))
 		count.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		count.custom_minimum_size = Vector2(260, 0)
-		grid.add_child(count)
+		_marble_grid.add_child(count)
 		_marble_labels[marble.id] = count
 		var plus := _small_button("+")
 		plus.pressed.connect(change_marble.bind(marble, 1))
-		grid.add_child(plus)
-
-	label_hint = _candy_label("", 20, Color("ffe066"))
-	label_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	column.add_child(label_hint)
-
-	var actions := HBoxContainer.new()
-	actions.alignment = BoxContainer.ALIGNMENT_CENTER
-	actions.add_theme_constant_override("separation", 16)
-	column.add_child(actions)
-	back_button = _menu_button("VOLVER AL MENU")
-	back_button.custom_minimum_size = Vector2(300, 64)
-	back_button.pressed.connect(_on_back_pressed)
-	actions.add_child(back_button)
-	start_button = _menu_button("JUGAR")
-	start_button.custom_minimum_size = Vector2(300, 64)
-	start_button.pressed.connect(start_match)
-	actions.add_child(start_button)
+		_marble_grid.add_child(plus)
 
 
 ## Push the picker state into the labels and buttons: one place that decides
@@ -385,19 +311,6 @@ func _small_button(text: String) -> Button:
 	button.custom_minimum_size = Vector2(64, 52)
 	button.add_theme_font_size_override("font_size", 24)
 	return button
-
-
-func _panel_style() -> StyleBoxFlat:
-	var style := StyleBoxFlat.new()
-	style.bg_color = Color("1d1240")
-	style.border_color = Color("ff6fb5")
-	style.set_border_width_all(3)
-	style.set_corner_radius_all(20)
-	style.content_margin_left = 56
-	style.content_margin_right = 56
-	style.content_margin_top = 36
-	style.content_margin_bottom = 36
-	return style
 
 
 func _button_style(color: Color) -> StyleBoxFlat:
