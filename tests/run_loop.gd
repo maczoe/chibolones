@@ -403,14 +403,14 @@ func _test_board_order() -> void:
 			game.board_def_index(1) == 0,
 			"board 1 must always render the basic board, got %d" % game.board_def_index(1)
 		)
-		for n in [4, 8, 12, 16, 20]:
+		for n in [5, 10, 15, 20]:
 			_check(
 				game.board_def_index(n) == n - 1,
 				"boss board %d must keep its def, got %d" % [n, game.board_def_index(n)]
 			)
 		# Every block's normal boards are a permutation of that block's
 		# non-boss defs (no repeats, nothing foreign).
-		for block in range(1, game.BLOCKS + 1):
+		for block in range(1, game.RUN_BLOCKS + 1):
 			var first: int = (block - 1) * game.BOARDS_PER_BLOCK + 1
 			var idxs: Array = []
 			for n in range(first, first + game.BOARDS_PER_BLOCK):
@@ -434,7 +434,8 @@ func _test_board_order() -> void:
 		block1_orders.size() > 1,
 		"the block-1 order should vary across runs, got %s" % str(block1_orders.keys())
 	)
-	# Endless boards roll random boss-tier defs (3, 7, 11, 15, 19).
+	# Endless boards roll random boss-tier defs (4, 9, 14, 19 = boards
+	# 5, 10, 15, 20).
 	game.start_run()
 	game.current_board_in_run = 20
 	game.board_won(0, 0)
@@ -443,7 +444,7 @@ func _test_board_order() -> void:
 	game.current_board_in_run = 21
 	var endless: int = game.board_def_index(21)
 	_check(
-		[3, 7, 11, 15, 19].has(endless),
+		[4, 9, 14, 19, 24].has(endless),
 		"an endless board should render a boss-tier def, got %d" % endless
 	)
 	# Debug keeps its picked board, no randomness.
@@ -458,29 +459,46 @@ func _test_board_order() -> void:
 	game.start_run()
 
 
-# --- (b) Progression helpers (5 blocks of 4, boss every 4th) ---------------
+# --- (b) Progression helpers (4 blocks of 5, boss every 5th) ---------------
 
 
 func _test_progression() -> void:
 	_check(game.block_of(1) == 1, "block_of(1) should be 1")
-	_check(game.block_of(4) == 1, "block_of(4) should be 1")
-	_check(game.block_of(5) == 2, "block_of(5) should be 2")
-	_check(game.block_of(20) == 5, "block_of(20) should be 5")
-	for n in [4, 8, 12, 16, 20]:
+	_check(game.block_of(5) == 1, "block_of(5) should be 1")
+	_check(game.block_of(6) == 2, "block_of(6) should be 2")
+	_check(game.block_of(20) == 4, "block_of(20) should be 4")
+	# 4 blocks hold the 20-board run; block 5 is endless content (21+).
+	_check(game.block_of(21) == 5, "endless boards keep running block 5")
+	_check(game.block_of(30) == 5, "endless boards keep running block 5")
+	for n in [5, 10, 15, 20]:
 		_check(game.is_boss(n), "board %d should be a boss board" % n)
-	_check(not game.is_boss(5), "board 5 should not be a boss board")
-	# Boss boards use the boss base (100) scaled by the block factor.
+	_check(game.is_boss(25), "an endless board every 5th stays a boss board")
+	_check(not game.is_boss(4), "board 4 should not be a boss board")
+	_check(not game.is_boss(6), "board 6 should not be a boss board")
+	# Rising minimum (rework S2): inside a block the minimum climbs, and it
+	# only drops across a block boundary (sawtooth after each boss).
+	var prev := 0
+	for n in range(1, game.BOARDS_PER_RUN + 1):
+		var target: int = game.objective_for_board(n, 60)
+		if (n - 1) % game.BOARDS_PER_BLOCK == 0 and prev > 0:
+			_check(
+				target < prev,
+				"board %d should drop under the boss %d, got %d" % [n, prev, target]
+			)
+		else:
+			_check(
+				target > prev,
+				"objective for board %d should exceed %d, got %d" % [n, prev, target]
+			)
+		prev = target
+	# The minimum drops after each boss (sawtooth): board 6 under board 5.
 	_check(
-		game.objective_for_board(4, 60) == 100,
-		"boss board 4 objective should be 100, got %d" % game.objective_for_board(4, 60)
+		game.objective_for_board(6, 60) < game.objective_for_board(5, 60),
+		"board 6 should aim under the boss, got %d" % game.objective_for_board(6, 60)
 	)
 	_check(
-		game.objective_for_board(8, 60) == 115,
-		"boss board 8 objective should be 115, got %d" % game.objective_for_board(8, 60)
-	)
-	_check(
-		game.objective_for_board(5, 60) == 69,
-		"board 5 objective should be 69, got %d" % game.objective_for_board(5, 60)
+		game.objective_for_board(11, 60) < game.objective_for_board(10, 60),
+		"board 11 should aim under the boss, got %d" % game.objective_for_board(11, 60)
 	)
 
 

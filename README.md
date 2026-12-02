@@ -178,12 +178,15 @@ so a big number always explains itself. A clean throw shows no line at all.
 ## The run
 
 **JUGAR** in the title screen starts a run; **MODO DEBUG** opens the
-single-board setup (below); the library button stays disabled until M4. A run is **20 boards in 5 blocks of 4**, a boss board on
-every 4th (4, 8, 12, 16, 20), and each board renders its own def: its name,
+single-board setup (below); the library button stays disabled until M4. A run is **20 boards in 4 blocks of 5**, a boss board closing each
+block (5, 10, 15, 20), and each board renders its own def: its name,
 palette, backdrop variant, emblem and rules (`data/boards/`). What escalates
-is the objective: the board target (60 normal, 100 boss) scaled by the block
-factor (x1, x1.15, x1.3, x1.5, x1.75). The HUD shows the board name and its
-rules on top, the objective under the score and the money in the run.
+is the rising minimum score (rework, Balatro-style): every board's minimum
+climbs inside its block, the boss closes high, and the next block starts
+again under it (sawtooth curve `OBJECTIVE_STEPS` x block factor). Beating
+the minimum wins the board on the spot — overshoot never punishes. The HUD
+shows the board name and its rules on top, the objective under the score
+and the money in the run.
 
 - **Board won** — reaching the objective wins the board on the spot and the
   run pays `base(block) + per_marble(block) * canicas restantes + bonus`,

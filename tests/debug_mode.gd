@@ -502,19 +502,23 @@ func _test_normal_run_untouched() -> void:
 		game.prizes.is_empty(),
 		"a normal run should start with an empty prize shelf, has %d" % game.prizes.size()
 	)
-	# W3b: the board order is random; board 5 rolls among the block-2 defs
-	# (4..6) and the debug override still wins inside a debug match.
+	# W3b: the board order is random; board 5 is the block-1 boss with its
+	# own fixed def, board 4 rolls among its block's defs, and the debug
+	# override still wins inside a debug match.
 	_check(
-		[4, 5, 6].has(game.board_def_index(5)),
-		"outside debug mode board 5 should roll a block-2 def, got %d" % game.board_def_index(5)
+		game.board_def_index(5) == 4,
+		"outside debug mode boss board 5 should keep its def, got %d" % game.board_def_index(5)
 	)
 	_check(
-		game.objective_for_board(5, 60) == 69,
-		"outside debug mode board 5 should scale to 69, got %d" % game.objective_for_board(5, 60)
+		game.objective_for_board(5, 60) == 300,
+		(
+			"outside debug mode boss board 5 should close at 300, got %d"
+			% game.objective_for_board(5, 60)
+		)
 	)
 	_check(
-		game.objective_for_board(4, 60) == 100,
-		"outside debug mode boss board 4 should ask 100, got %d" % game.objective_for_board(4, 60)
+		[1, 2, 3].has(game.board_def_index(4)),
+		"outside debug mode board 4 should roll a block-1 def, got %d" % game.board_def_index(4)
 	)
 	game.board_won(2, 0)
 	_check(

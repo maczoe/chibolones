@@ -198,7 +198,7 @@ func _test_modifier_mapping() -> void:
 	# Endless boards keep running: they resolve one of the boss-tier defs
 	# (whichever the endless draw picks), never an unknown def.
 	var endless_ids: Array = game.modifier_ids(24)
-	var boss_tiers: Array = [4, 8, 12, 16, 20]
+	var boss_tiers: Array = [5, 10, 15, 20]
 	var endless_ok := false
 	for tier in boss_tiers:
 		if _same_ids(endless_ids, EXPECTED_MODIFIERS[tier]):
@@ -209,36 +209,34 @@ func _test_modifier_mapping() -> void:
 	)
 
 
-# --- (c) Objective semantics unchanged (S3) --------------------------------
-
+# --- (c) Objective semantics (rework S2: rising minimum, no boss base) ------
 
 func _test_objective_semantics() -> void:
-	# Boss boards keep their own base target (100) scaled by the block
-	# factor; normal boards use their BoardDef base (60).
+	# The run curve is Game's (rising minimum per position, boss closes
+	# high); the defs keep their historical targets as baseline data.
 	_check(
 		content.board_def(3).objective_target == 100,
 		(
-			"boss board 4 objective_target should be 100, got %d"
+			"boss board 4's def keeps its historical target, got %d"
 			% content.board_def(3).objective_target
 		)
 	)
 	_check(
 		content.board_def(4).objective_target == 60,
 		(
-			"normal board 5 objective_target should be 60, got %d"
+			"normal board 5's def keeps its historical target, got %d"
 			% content.board_def(4).objective_target
 		)
 	)
+	# Board 5 is a boss in the 4x5 run: the curve closes high; board 1 aims
+	# at the first step.
 	_check(
-		game.objective_for_board(4, 60) == 100,
-		"boss board 4 objective should still be 100, got %d" % game.objective_for_board(4, 60)
+		game.objective_for_board(5, 60) == 300,
+		"boss board 5 should close at 300, got %d" % game.objective_for_board(5, 60)
 	)
 	_check(
-		game.objective_for_board(5, content.board_def(4).objective_target) == 69,
-		(
-			"board 5 objective should be 69, got %d"
-			% game.objective_for_board(5, content.board_def(4).objective_target)
-		)
+		game.objective_for_board(1, 60) == 60,
+		"board 1 should aim at the first step, got %d" % game.objective_for_board(1, 60)
 	)
 
 
@@ -249,34 +247,34 @@ func _test_board_scene() -> void:
 	# A board played inside a run renders the run board's own def and shows
 	# its name plus the rules it carries.
 	game.start_run()
-	game.current_board_in_run = 4
+	game.current_board_in_run = 5
 	var board := _open_board()
 	await physics_frame
 	_check(
-		board.board_def != null and board.board_def.theme_name == "El Tablero Borracho",
+		board.board_def != null and board.board_def.theme_name == "Tablero Espejo",
 		(
-			"board 4 should render the Borracho def, got '%s'"
+			"board 5 should render the Espejo def, got '%s'"
 			% (board.board_def.theme_name if board.board_def != null else "none")
 		)
 	)
 	_check(
-		_text(board.hud, "label_board_title").contains("El Tablero Borracho"),
+		_text(board.hud, "label_board_title").contains("Tablero Espejo"),
 		"the HUD should name the board, got '%s'" % _text(board.hud, "label_board_title")
 	)
 	_check(
-		_text(board.hud, "label_board_effects").contains("Borracho"),
+		_text(board.hud, "label_board_effects").contains("Espejo"),
 		(
 			"the HUD should list the board's effects, got '%s'"
 			% _text(board.hud, "label_board_effects")
 		)
 	)
-	_check(board.board_theme.has(&"borracho"), "board 4 should run the borracho rule")
+	_check(board.board_theme.has(&"espejo"), "board 5 should run the espejo rule")
 	_check(
-		_text(board.hud, "label_msg").begins_with("Tablero 4:"),
+		_text(board.hud, "label_msg").begins_with("Tablero 5:"),
 		"the board should flash its number and name, got '%s'" % _text(board.hud, "label_msg")
 	)
 	_check(
-		board.run_objective == 100, "board 4 objective should be 100, got %d" % board.run_objective
+		board.run_objective == 300, "board 5 objective should be 300, got %d" % board.run_objective
 	)
 	board.queue_free()
 	await physics_frame

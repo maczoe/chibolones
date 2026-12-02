@@ -6,14 +6,22 @@ extends Node
 
 enum Phase { MENU, BOARD, SHOP, RESULT, GAME_OVER, WIN }
 
-## The run is five blocks of four boards; bosses land on every 4th board.
+## The run is four blocks of five boards, closing with a boss board at the
+## end of every block (rework S11: 4 bloques de 5, jefe al cerrar cada
+## bloque). Block 5 exists only as endless content for boards 21+; the 20-
+## board run lives inside blocks 1-4.
 const BLOCKS := 5
-const BOARDS_PER_BLOCK := 4
-const BOARDS_PER_RUN := BLOCKS * BOARDS_PER_BLOCK
-## Boss boards aim at their own base target; the block factor still applies.
-const BOSS_BASE_OBJECTIVE := 100
-## Difficulty factor per block (docs/gdd/content-plan.md §3).
-const BLOCK_OBJECTIVE_FACTORS := [1.0, 1.15, 1.3, 1.5, 1.75]
+const RUN_BLOCKS := 4
+const BOARDS_PER_BLOCK := 5
+const BOARDS_PER_RUN := RUN_BLOCKS * BOARDS_PER_BLOCK
+## Rising minimum per position inside a block (rework S2, Balatro-style
+## sawtooth): normal boards climb, the boss closes high, and the next
+## block's first board drops back under the boss.
+const OBJECTIVE_STEPS := [60, 80, 110, 150]
+const BOSS_OBJECTIVE_MULT := 2.0
+## Difficulty factor per block, block 5 = endless (docs/gdd/content-plan.md
+## §3, rescaled to the 4-block run).
+const BLOCK_OBJECTIVE_FACTORS := [1.0, 1.5, 2.2, 3.0, 4.5]
 const START_MONEY := 5
 ## W3 bag caps: marble slots per run (Carpa adds), prize shelf slots.
 const MARBLE_CAP := 10
@@ -449,13 +457,13 @@ func in_run() -> bool:
 	return run_active
 
 
-## Block a board belongs to: ceil(n / 4), clamped to the run's blocks so
-## endless boards keep the block-5 economy.
+## Block a board belongs to: ceil(n / 5), clamped so endless boards (21+)
+## keep running as block 5.
 func block_of(n: int) -> int:
 	return clampi(ceili(n / float(BOARDS_PER_BLOCK)), 1, BLOCKS)
 
 
-## Boss boards are the last board of every block: 4, 8, 12, 16, 20 (24...).
+## Boss boards close every block: 5, 10, 15, 20 (25... in endless).
 func is_boss(n: int) -> bool:
 	return n % BOARDS_PER_BLOCK == 0
 
@@ -490,11 +498,12 @@ func board_def_index(n: int) -> int:
 
 
 ## Draw the run's board order at run start: one shuffled permutation of the
-## non-boss defs inside every block. Board 1 always renders the basic def
-## (0), so block 1's draw pool excludes it: boards 2 and 3 share [1, 2].
+## non-boss defs inside every run block (1..RUN_BLOCKS; block 5 is endless
+## content that rolls boss tiers per board). Board 1 always renders the
+## basic def (0), so block 1's draw pool excludes it.
 func _draw_board_order() -> void:
 	run_board_order.clear()
-	for block in range(1, BLOCKS + 1):
+	for block in range(1, RUN_BLOCKS + 1):
 		var first: int = (block - 1) * BOARDS_PER_BLOCK + 1
 		var normals: Array = []
 		for n in range(first, first + BOARDS_PER_BLOCK):
@@ -537,9 +546,15 @@ func objective_for_board(n: int, target_base: int) -> int:
 		# Debug matches keep the block factor at x1 (S8): the board asks
 		# exactly its own BoardDef base target, with no boss override.
 		return maxi(target_base, 0)
-	var base := BOSS_BASE_OBJECTIVE if is_boss(n) else target_base
-	var factor: float = BLOCK_OBJECTIVE_FACTORS[block_of(n) - 1]
-	return roundi(float(base) * factor)
+	if is_boss(n):
+		var pos: int = (n - 1) % BOARDS_PER_BLOCK + 1
+		var base: int = OBJECTIVE_STEPS[OBJECTIVE_STEPS.size() - 1] * BOSS_OBJECTIVE_MULT
+		var factor: float = BLOCK_OBJECTIVE_FACTORS[block_of(n) - 1]
+		return roundi(float(base) * factor)
+	var pos2: int = (n - 1) % BOARDS_PER_BLOCK
+	var base2: int = OBJECTIVE_STEPS[mini(pos2, OBJECTIVE_STEPS.size() - 1)]
+	var factor2: float = BLOCK_OBJECTIVE_FACTORS[block_of(n) - 1]
+	return roundi(float(base2) * factor2)
 
 
 ## Stats of the last won board, for the win interstitial: puntuación,

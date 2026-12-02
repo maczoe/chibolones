@@ -125,7 +125,8 @@ func _plain(label: Label) -> Label:
 
 
 func _subtitle_text() -> String:
-	return "TABLERO %d · BLOQUE %d DE %d" % [Game.current_board_in_run, Game.block, Game.BLOCKS]
+	var blocks: int = Game.BLOCKS if Game.endless_mode else Game.RUN_BLOCKS
+	return "TABLERO %d · BLOQUE %d DE %d" % [Game.current_board_in_run, Game.block, blocks]
 
 
 func _caps_text() -> String:
@@ -554,7 +555,12 @@ func _match_info_lines() -> Array:
 	for prize in Game.prizes:
 		prizes.append(prize.display_name)
 	return [
-		"Tablero: %d de %d (bloque %d)" % [Game.current_board_in_run, Game.BLOCKS, Game.block],
+		"Tablero: %d de %d (bloque %d)"
+			% [
+				Game.current_board_in_run,
+				Game.BLOCKS if Game.endless_mode else Game.RUN_BLOCKS,
+				Game.block,
+			],
 		"Dinero: $%d" % Game.money,
 		"Chibolones: %d/%d" % [Game.inventory.size(), Game.marble_cap()],
 		"Tableros superados: %d" % Game.boards_cleared,
