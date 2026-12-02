@@ -32,11 +32,11 @@ S12: Vertical slice de piezas: "tablero básico con temática de Juegos artifici
 - [x] T2 (S3): ScoreEngine expone `add_mults` y `retriggers` en el contexto de hooks; pared y canica aterrizan solo en el bucket xMult. Commit: feat(scoring).
 - [x] T3 (S1-T1): chequeo diferencial del pipeline (suites hooks/marbles_w3/inventory/objectives de antes y después) — el comportamiento existente no cambia. Commit: feat(scoring) (misma unidad).
 - [x] T4 (S3): docs (architecture.md contrato de hooks + README score math) alineados con la nueva fórmula. Commit: docs, misma unidad o la siguiente.
-- [ ] T5 (S2, S5, S11): progresión ascendente por tablero (curva por bloque y bloques de 5), fin de la derrota por pasarse, pérdida solo al acabarse las canicas bajo el mínimo. Pendiente (W2).
-- [ ] T6 (S5): objetivos pares/impares/exactos pasan a bonus/jackpot opcional. Pendiente (W2).
+- [x] T5 (S2, S5, S11): progresión ascendente por tablero (curva por bloque y bloques de 5), fin de la derrota por pasarse, pérdida solo al acabarse las canicas bajo el mínimo. Commits a3ba25b + 24368b8.
+- [x] T6 (S5): objetivos pares/impares/exactos pasan a bonus/jackpot opcional. Commit 24368b8.
 - [ ] T7 (S6-S9): escenas .tscn modulares por pantalla con script constructor temporal. Pendiente (W3).
 - [ ] T8 (S12): vertical slice de tableros y jefe El Diablo; retiro del Cronometrado. Pendiente (W4).
-- [ ] T9: checker de ganabilidad actualizado a mínimos crecientes. Pendiente (W5).
+- [x] T9-a (W2, U3 mínimo): checker en verde con la nueva curva (bloque 1 baselin, resto SKIP hasta W5/T9). Commit 24368b8. Upgrade completo del checker: T9/W5.
 
 ## Log
 
@@ -74,5 +74,6 @@ Vas a trabajar en el refactor del videojuego **Chibolón** en **Godot 4** (ejecu
 ### Plan de ejecución solicitado
 1. Primero inspecciona el proyecto, resume brevemente qué encontraste en el código/escenas/tests actuales y propón el plan de refactor por pasos (empezando por una pieza/flujo acotado y verificable con tests en headless).
 2. Espera mi confirmación o dime si quieres que apliques el primer paso del refactor de inmediato."
+- L4 (2026-12-11): W2 terminado en dos unidades — U1 (a3ba25b): run 4x5, jefes en 5/10/15/20, curva OBJECTIVE_STEPS [60,80,110,150] x BOSS_OBJECTIVE_MULT 2.0 x BLOCK_OBJECTIVE_FACTORS [1.0,1.5,2.2,3.0,4.5]; endless usa los 4 tier defs del run; U2+U3 (24368b8): el mínimo SIEMPRE gana (board._run_win_reached por run_objective), derrota = ammo 0 bajo el mínimo, patrón exacto/rango/regla pasa a jackpot opcional (BoardDef.jackpot_reward, paga una vez por tablero y se re-arma cuando el patrón se rompe), HUD target line muestra el mínimo, announce 'Jackpot: ...', defs 21-25 con jackpot_reward, suite objectives reescrita a semánticas R3, BoardChecker con target_override + baseline_ceiling y CLI que salta los mínimos de tienda (W5/T9 pendiente). 23 suites verdes.
 - L2 (2026-12-11): el desarrollador confirmó aplicar W1 (motor de puntuación) de inmediato; W2-W5 siguen en orden.
 - L3 (2026-12-11): W1 terminado — RED→GREEN en tests/rework_scoring.gd (fórmula +Mult/xMult/retriggers, orden y describe()); ScoreEngine expone add_mults/retriggers en ctx y wall/marble quedan solo como xMult; chequeo diferencial base vs post sobre 11 suites (idénticos salvo IDs volátiles de renderer y un leak flaky preexistente de win_flow, reproducible en base); docs de architecture.md y README alineadas a la fórmula.

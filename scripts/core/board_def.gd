@@ -80,9 +80,10 @@ enum ObjectiveKind { THRESHOLD, EXACT, RANGE, LIST, MATH, ANY }
 @export var objective_rule: StringName = &"even"
 
 @export_group("Jackpot (rework R3)")
-## Money the optional jackpot pays when the objective pattern holds, once
-## per board, announced on the HUD. 0 disables the jackpot (boards whose
-## objective_kind is THRESHOLD pay nothing).
+## Money the optional jackpot pays when the objective pattern holds,
+## announced on the HUD. One payout at a time: a pattern break re-arms it,
+## so a re-satisfying climb can pay again. 0 disables the jackpot (boards
+## whose objective_kind is THRESHOLD pay nothing).
 @export var jackpot_reward: int = 0
 ## How the jackpot reads in the HUD/economy lines ("", for the default
 ## phrasing of every kind).

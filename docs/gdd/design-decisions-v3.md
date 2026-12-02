@@ -5,8 +5,9 @@ and extend `content-plan.md` (D1-D7) and `design-decisions-v2.md`
 (D8-D16); where they conflict, this document wins. Work is tracked in
 `odd/tasks/rework-balatro-core.md` (S1-S12).
 
-Status: W1 (scoring formula) delivered and verified; W2 (progression) in
-progress.
+Status: W1 (scoring formula) delivered and verified; W2 (progression +
+jackpots) delivered and verified (commits a3ba25b + 24368b8); W3-W5
+pending.
 
 ## R1 — Score formula: Puntos Base × (+Mult) × (xMult)
 
@@ -33,7 +34,7 @@ M1 boss base (100) / block-factor targets. Exact values and spatial
 patterns (pares/impares/rangos/blackjack) return later in the run as
 optional bonuses/jackpots (R3), never as a defeat.
 
-## R3 — Exact objectives become optional bonuses (pending)
+## R3 — Exact objectives become optional bonuses
 
 Objective kinds (EXACT, RANGE, LIST, MATH, ANY) stop gating the board:
 they become bonus/jackpot checks computed mid-board for extra payouts.
