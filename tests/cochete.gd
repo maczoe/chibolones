@@ -134,16 +134,6 @@ func _test_fireworks_on_embed() -> void:
 		_check(fw.get("end_pos") != Vector2.INF, "the burst should end where the score appears")
 	if fw != null:
 		_check(fw.get_parent() == juice.fx_layer, "the burst should live in the juice fx layer")
-		# Radial start (playtest note): the shell's first direction must span
-		# the full circle — any roll is fine, only the DOWN-ONLY birth is
-		# the regression (playtest note: particles used to leave downward).
-		_check(
-			fw.get("start_angle_min") != null and fw.get("start_angle_min") < 360.0,
-			(
-				"the shell should be born rotated around the circle, not always down, "
-				+ "got start_angle_min %s" % str(fw.get("start_angle_min"))
-			)
-		)
 	# The show ends, and only then the score lands and the controls unlock.
 	await juice.fx_finished
 	_check(
@@ -165,6 +155,15 @@ func _test_fireworks_on_embed() -> void:
 	_check(
 		board.score_changed_at_explosion,
 		"the score should land at the explosion instant, not after the particles"
+	)
+	# The new look (user-provided SingleFirework): the show fired real
+	# shells through the detonation + staggered extra bursts.
+	_check(
+		fw != null and fw.get("burst_count") >= 1,
+		(
+			"the show should fire SingleFirework shells, got burst_count %s"
+			% (str(fw.get("burst_count")) if fw != null else "none")
+		)
 	)
 	board._force_score_defer = false
 	board.settle_times.clear()

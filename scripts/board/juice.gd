@@ -30,9 +30,10 @@ const FUSE_COLORS := [
 ]
 ## Explosion time, per burst.
 const TRAIL_TIME := 0.55
-const BURST_TIME := 1.1
 ## Seconds between one multiplier explosion and the next.
 const STAGGER := 0.14
+
+const FireworkScript := preload("res://scripts/board/firework.gd")
 
 signal fx_finished
 signal drained
@@ -184,9 +185,9 @@ class FireworkShow:
 	var extra_bursts := 0
 	var start_pos := Vector2.INF
 	var end_pos := Vector2.INF
-	## Test evidence (W4): the shell's birth rotation, any angle around the
-	## circle, so the radial read never starts with a downward bias.
-	var start_angle_min := INF  # first shell's roll, kept as test evidence
+	## Test evidence (W4): how many SingleFirework shells this show has
+	## fired (base + one per multiplier application).
+	var burst_count := 0
 
 	var _t := 0.0
 	var _phase_trail := true
@@ -201,7 +202,6 @@ class FireworkShow:
 	func _ready() -> void:
 		_trail_wobble = randf_range(-26.0, 26.0)
 		_arc_bend = randf_range(-220.0, 220.0)
-		start_angle_min = randf_range(0.0, 360.0)  # first shell's birth rotation
 		# A show whose geometry never resolved still ends: no silent lock.
 		if start_pos == Vector2.INF or end_pos == Vector2.INF or power <= 0.0:
 			var bail := get_tree().create_timer(0.05)
@@ -230,7 +230,11 @@ class FireworkShow:
 		queue_free()
 
 	func _show_time() -> float:
-		return BURST_TIME + extra_bursts * STAGGER
+		return (
+			float(FireworkScript.SIZE_CONFIGS[_size_for(power)]["lifetime"])
+			+ extra_bursts * STAGGER
+			+ 0.15
+		)
 
 	## Head of the rocket on a quadratic arc from the hole to the score:
 	## the control point swings far off the chord (per-show roll), so the
@@ -253,72 +257,56 @@ class FireworkShow:
 	## explosion per multiplier application, spread over the finale.
 	func _finale() -> void:
 		finished.emit()  # phase 2: the score lands at the detonation
-		_explosion(end_pos, _explosion_radius(power))
+		_burst(end_pos, power)
 		for i in extra_bursts:
 			var delay := 0.05 + i * STAGGER
 			var t := get_tree().create_timer(delay)
 			var offset := (
-				Vector2(randf_range(-1, 1), randf_range(-1, 1)) * _explosion_radius(power) * 0.8
+				Vector2(randf_range(-1, 1), randf_range(-1, 1)) * _show_radius(power) * 0.8
 			)
 			var at: Vector2 = end_pos + offset
-			t.timeout.connect(func(): _explosion(at, _explosion_radius(power) * 0.6))
+			t.timeout.connect(func(): _burst(at, power * 0.6))
 
-	func _explosion_radius(base: float) -> float:
+	## One SingleFirework shell: a fresh node per burst (shows are
+	## transient), fired at the tier the power maps to, auto-freed after
+	## its own lifetime.
+	func _burst(at: Vector2, scaled_power: float) -> void:
+		if not is_inside_tree():
+			return
+		var size := _size_for(scaled_power)
+		var shell: Object = FireworkScript.new()
+		add_child(shell)
+		burst_count += 1
+		shell.trigger_explosion(at, size)
+		var life := float(FireworkScript.SIZE_CONFIGS[size]["lifetime"])
+		get_tree().create_timer(life + 0.1).timeout.connect(
+			func():
+				if is_instance_valid(shell):
+					shell.queue_free()
+		)
+
+	## Score tier -> shell tier (row paints run 10..50 on Cohete; boss
+	## boards climb higher).
+	func _size_for(base: float) -> int:
+		if base <= 15.0:
+			return FireworkScript.ExplosionSize.PEQUENA
+		if base <= 35.0:
+			return FireworkScript.ExplosionSize.MEDIANA
+		if base <= 90.0:
+			return FireworkScript.ExplosionSize.GRANDE
+		return FireworkScript.ExplosionSize.MEGA
+
+	func _show_radius(base: float) -> float:
 		return clampf(14.0 + base * 0.55, 16.0, 90.0)
 
-	func _explosion(at: Vector2, radius: float) -> void:
-		var arrow := randf_range(0.0, 360.0)
-		start_angle_min = mini(start_angle_min, arrow)  # shells roll all around
-		var burst := CPUParticles2D.new()
-		burst.one_shot = true
-		burst.emitting = true
-		burst.amount = int(clampf(26.0 + radius * 1.1, 26.0, 130.0))
-		burst.lifetime = BURST_TIME
-		burst.explosiveness = 1.0
-		# Full-circle radial spread (playtest note): start the shell rotated
-		# anywhere in the circle and spread 360, so particles leave in every
-		# direction and none takes a downward bias at birth.
-		burst.direction = Vector2.RIGHT
-		burst.spread = 180.0
-		burst.angle = arrow
-		# No gravity drag toward the floor: the shell expands evenly, the
-		# fade-then-fall only shows after the radial read is done.
-		burst.gravity = Vector2.ZERO
-		burst.initial_velocity_min = radius * 0.9
-		burst.initial_velocity_max = radius * 1.7
-		burst.scale_amount_min = 2.2
-		burst.scale_amount_max = 4.4
-		burst.damping_min = 50.0
-		burst.damping_max = 110.0
-		var fade := Gradient.new()
-		fade.set_color(0, Color(1, 1, 1, 1))
-		fade.set_color(1, Color(1, 1, 1, 0))
-		burst.color_ramp = fade
-		# Random colors, rolled per explosion: a random pair of hues builds
-		# the shell, so every read of the show is different.
-		var colors := Gradient.new()
-		var hot := Color.from_hsv(randf(), randf_range(0.55, 0.95), 1.0)
-		var cool := Color.from_hsv(randf(), randf_range(0.55, 0.95), 1.0)
-		hot.a = 1.0
-		cool.a = 1.0
-		colors.set_color(0, hot)
-		colors.set_color(1, cool)
-		burst.color_initial_ramp = colors
-		burst.position = at
-		add_child(burst)
-
 	func _draw() -> void:
-		if _phase_trail:
-			# The rocket burns as a lit fuse: bright hollow-core sparks.
-			for i in _past.size():
-				var p := _past[i]
-				var age := float(i) / float(14.0)
-				draw_circle(p, 2.0 + age * 2.4, _fuse_color(age, 1.0 - age * 0.35))
+		if not _phase_trail:
 			return
-		# Flash of the explosion: a bright ball that fades fast.
-		var f := clampf((_t - TRAIL_TIME) * 3.2, 0.0, 1.0)
-		var r := _explosion_radius(power) * (0.4 + f * 0.6)
-		draw_circle(end_pos, r, Color(1, 0.92, 0.75, (1.0 - f) * 0.5))
+		# The rocket burns as a lit fuse: bright hollow-core sparks.
+		for i in _past.size():
+			var p := _past[i]
+			var age := float(i) / float(14.0)
+			draw_circle(p, 2.0 + age * 2.4, _fuse_color(age, 1.0 - age * 0.35))
 
 	func _fuse_color(age: float, alpha: float) -> Color:
 		var color: Color = FUSE_COLORS[mini(int(age * FUSE_COLORS.size()), FUSE_COLORS.size() - 1)]
