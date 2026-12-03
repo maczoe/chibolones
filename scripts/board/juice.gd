@@ -65,7 +65,6 @@ func _on_embed(notch_index: int, value: int) -> void:
 	if thunk.stream != null:
 		thunk.play()
 	_popup(notch_index, value)
-	_spawn_firework(notch_index, value)
 
 
 func _popup(notch_index: int, value: int) -> void:
@@ -92,16 +91,19 @@ func _popup(notch_index: int, value: int) -> void:
 
 
 ## W4/U1 (S13 + playtest notes): the cross-board fireworks score effect.
-## The rocket size follows the marble's base score and every multiplier
-## application in this embed's breakdown adds an explosion to the finale.
-func _spawn_firework(notch_index: int, _value: int) -> void:
+## The board launches the show — before the score applies, real play defers
+## the apply to fx_finished so the HUD and the win/loss wait for the
+## explosion. The rocket size follows the marble's base score and every
+## multiplier application in this embed's breakdown adds an explosion to
+## the finale.
+func show_firework(notch_index: int) -> bool:
 	var def: BoardDef = board.board_def
 	if def == null or def.score_fx != &"fireworks":
-		return
+		return false
 	var breakdown: ScoreBreakdown = board.get("last_breakdown")
 	var base: float = float(breakdown.base_value) if breakdown != null else 0.0
 	if base <= 0.0:
-		return
+		return false
 	var extra := breakdown.add_mults.size() + breakdown.mults.size() if breakdown != null else 0
 	var burst: FireworkShow = FireworkShow.new()
 	burst.power = base
@@ -112,6 +114,7 @@ func _spawn_firework(notch_index: int, _value: int) -> void:
 	fx_layer.add_child(burst)
 	_bursts.append(burst)
 	_active_shows += 1
+	return true
 
 
 ## When every show rolled so far has finished, hand the controls back.

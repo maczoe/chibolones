@@ -165,6 +165,7 @@ func _test_consume_on_embed() -> void:
 	removed.clear()
 	ended.clear()
 	_check(_throw_into_hole(board), "the board should have a free notch to embed into")
+	await _await_fx(board)
 	_check(
 		ended.size() == 1 and ended[0] == &"embedded",
 		"the throw should resolve embedded, got %s" % str(ended)
@@ -258,7 +259,9 @@ func _test_ammo_restored_next_board() -> void:
 	var board := _open_board()
 	await physics_frame
 	_check(_throw_into_hole(board), "the board should have a free notch")
+	await _await_fx(board)
 	_check(_throw_into_hole(board), "the board should have a second free notch")
+	await _await_fx(board)
 	_check(
 		game.ammo.size() == 3, "two throws should leave 3 in the ammo, got %d" % game.ammo.size()
 	)
@@ -367,7 +370,9 @@ func _open_board() -> Node3D:
 
 
 ## Throw the selected ammo marble straight into the first free notch: the
-## flight update captures it, so the throw resolves as embedded.
+## flight update captures it, so the throw resolves as embedded. When the
+## score fx show plays (real-play path: the flight scan defers the apply),
+## the caller waits on _await_fx before asserting score effects.
 func _throw_into_hole(board: Node3D) -> bool:
 	var hole := _free_hole(board)
 	if hole.is_empty():
@@ -378,6 +383,15 @@ func _throw_into_hole(board: Node3D) -> bool:
 	marble.position = Vector3(hole.pos.x, 0.05, hole.pos.z)
 	board._update_flight(1.0 / 60.0)
 	return true
+
+
+## Let any pending fireworks show finish: score effects may only be read
+## after juice.fx_finished unlocks the board.
+func _await_fx(board: Node3D) -> void:
+	for i in 400:
+		if not board.fx_lock:
+			return
+		await physics_frame
 
 
 ## Throw a marble that comes to rest away from every notch: the throw

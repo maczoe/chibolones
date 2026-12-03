@@ -85,7 +85,7 @@ func _test_fireworks_on_embed() -> void:
 	root.add_child(board)
 	await physics_frame
 	await physics_frame
-	var juice := _juice(board)
+	var juice: Object = _juice(board)
 	_check(juice != null, "the board should carry its juice layer")
 	if juice == null:
 		board.queue_free()
@@ -94,13 +94,20 @@ func _test_fireworks_on_embed() -> void:
 	var hole := _free_hole(board)
 	var marble := _loose_marble(board)
 	embeds.clear()
+	# The deferred ordering: real play reaches _embed inside the physics
+	# tick; this suite runs between frames, so force the defer to watch
+	# exactly the game sequence.
+	board._force_score_defer = true
 	board._embed(marble, hole)
 	await physics_frame
-	_check(embeds.size() == 1, "the embed should fire, got %s" % str(embeds))
 	_check(board.fx_lock, "the animation should lock the controls")
-	if juice == null:
-		board.queue_free()
-		return
+	_check(
+		embeds.size() == 0 and board.score_engine.total == 0,
+		(
+			"the score must wait for the show: bus sees %s, total is %d"
+			% [str(embeds.size()), board.score_engine.total]
+		)
+	)
 	var burst: Array = juice.firework_bursts()
 	_check(burst.size() >= 1, "an embed should spawn a firework burst")
 	var fw: Object = null
@@ -127,9 +134,21 @@ func _test_fireworks_on_embed() -> void:
 		_check(fw.get("end_pos") != Vector2.INF, "the burst should end where the score appears")
 	if fw != null:
 		_check(fw.get_parent() == juice.fx_layer, "the burst should live in the juice fx layer")
-	# The lock releases when the animation ends.
+	# The show ends, and only then the score lands and the controls unlock.
 	await juice.fx_finished
+	_check(
+		embeds.size() == 1, "the embed score should land once the show ends, got %s" % str(embeds)
+	)
+	var expected: int = board.last_breakdown.final()
+	_check(
+		board.score_engine.total == expected,
+		(
+			"the HUD total should move only after the show ends, %d vs %d"
+			% [board.score_engine.total, expected]
+		)
+	)
 	_check(not board.fx_lock, "the controls should unlock when the animation ends")
+	board._force_score_defer = false
 	board.active_marbles.clear()
 	board.settle_times.clear()
 	board.queue_free()

@@ -76,6 +76,13 @@ var last_breakdown: ScoreBreakdown
 ## True while a score fx show plays: the player controls go quiet until the
 ## juice layer reports fx_finished (playtest note).
 var fx_lock := false
+## Test seam: when a suite runs outside the physics step it can turn the
+## deferred fireworks apply on to watch the exact real-game ordering.
+var _force_score_defer := false
+## True only while _update_flight scans the marbles in the physics tick:
+## the real-play discriminator for deferring the score apply behind the
+## fireworks show.
+var _in_marble_scan := false
 ## Throws resolved to a final outcome this board (refunds don't count):
 ## the boleto reads it to know the first throw.
 var resolved_throws := 0
@@ -110,6 +117,9 @@ var throw_index := 0
 var board: Node3D
 var score_engine: ScoreEngine
 var hud: Node
+## Board's juice layer (scripts/board/juice.gd): fireworks shows and fx_lock
+## lifecycle.
+var juice: Node
 ## Bonificadores of this board (BoardModifierDef). Tests and future board
 ## defs inject the list before the node enters the tree; otherwise the run
 ## asks Game for the board's modifiers.
@@ -265,9 +275,10 @@ func _ready() -> void:
 	score_engine.score_changed.connect(hud.set_score)
 	EventBus.embed.connect(_on_embed_celebrate)
 	EventBus.wall_hit.connect(_on_wall_hit)
-	var juice_fx: Node = preload("res://scripts/board/juice.gd").new()
-	add_child(juice_fx)
-	juice_fx.fx_finished.connect(func(): fx_lock = false)
+	var fx: Node = preload("res://scripts/board/juice.gd").new()
+	add_child(fx)
+	juice = fx
+	juice.fx_finished.connect(func(): fx_lock = false)
 	hud.set_shots(shots_left, shots_total)
 	hud.set_target(run_objective, objective_state)
 	hud.set_money(Game.money)
@@ -850,6 +861,10 @@ func _launch(tilt_deg: float, power_value: float) -> void:
 
 
 func _update_flight(delta: float) -> void:
+	# The physically-driven scan window: embeds landing here are real play,
+	# and with the fireworks on they defer their score apply to the show's
+	# end (W4/U1). Test scripts never set this.
+	_in_marble_scan = true
 	for marble in active_marbles.duplicate():
 		if not is_instance_valid(marble):
 			active_marbles.erase(marble)
@@ -942,6 +957,7 @@ func _update_flight(delta: float) -> void:
 		if _run_win_reached():
 			return
 	# End the volley once every marble stopped, sank, or the timeout hit.
+	_in_marble_scan = false
 	if active_marbles.is_empty() or launch_timer >= rules.flight_timeout:
 		if launch_timer >= rules.flight_timeout and not active_marbles.is_empty():
 			# Timed out: the throw is lost, and the leftovers are beamed up
@@ -1171,6 +1187,28 @@ func _embed(marble: RigidBody3D, hole: Dictionary, speed: float = 0.0) -> void:
 	throw_score = boosted
 	if breakdown.acted():
 		hud.set_breakdown(breakdown.describe())
+	# W4/U1 playtest note: with the fireworks show on, the score may only
+	# change — and the win/loss may only be decided — once the rocket has
+	# landed and exploded. Real play reaches this through the physics tick,
+	# so those runs defer the apply behind juice.fx_finished; scripts and
+	# headless tests (between frames) keep the immediate path unless they
+	# force the defer with _force_score_defer.
+	if (
+		board_def != null
+		and board_def.score_fx == &"fireworks"
+		and (_in_marble_scan or _force_score_defer)
+	):
+		if juice.show_firework(hole.index):
+			fx_lock = true
+			juice.fx_finished.connect(_apply_embed_score.bind(hole, boosted), CONNECT_ONE_SHOT)
+			return
+	_apply_embed_score(hole, boosted)
+
+
+## The moment the score becomes real: the bus carries the boosted value,
+## which moves the HUD, the objective check, the jackpot, then resolves
+## the volley (ammo, and with it the win/loss call).
+func _apply_embed_score(hole: Dictionary, boosted: int) -> void:
 	EventBus.embed.emit(hole.index, boosted)
 	_consume_throw()
 	EventBus.throw_ended.emit(&"embedded")
@@ -2036,11 +2074,6 @@ func _place_bulb(pos: Vector3, mesh: SphereMesh) -> void:
 
 func _on_embed_celebrate(_notch_index: int, _value: int) -> void:
 	celebrate_left = 3.0
-	# W4/U1: while the fireworks show plays, the controls stay quiet; the
-	# juice layer's fx_finished unlocks (its fx_lock check sits after the
-	# pause branch in _unhandled_input).
-	if board_def != null and board_def.score_fx == &"fireworks":
-		fx_lock = true
 
 
 # --- Chests (D10) ------------------------------------------------------------
