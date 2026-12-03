@@ -8,6 +8,7 @@ script = ExtResource("1_board")
 theme_name = "Cohete"
 score_fx = &"fireworks"
 objective_target = 60
+length = 8.0
 board_color = Color(0.063, 0.106, 0.227, 1)
 frame_color = Color(0.184, 0.129, 0.098, 1)
 notch_glow_color = Color(0.553, 0.761, 0.925, 1)

@@ -69,6 +69,13 @@ var launched_def: MarbleDef  # def of the marble in flight, for score_mult
 var homing_target: Dictionary = {}
 var throw_score := 0
 var last_throw_score := 0
+## Breakdown of the last embed (W4/U1): the fireworks show reads the base
+## score and the +Mult/xMult applications from here (set before the embed
+## event, cleared with the throw).
+var last_breakdown: ScoreBreakdown
+## True while a score fx show plays: the player controls go quiet until the
+## juice layer reports fx_finished (playtest note).
+var fx_lock := false
 ## Throws resolved to a final outcome this board (refunds don't count):
 ## the boleto reads it to know the first throw.
 var resolved_throws := 0
@@ -258,7 +265,9 @@ func _ready() -> void:
 	score_engine.score_changed.connect(hud.set_score)
 	EventBus.embed.connect(_on_embed_celebrate)
 	EventBus.wall_hit.connect(_on_wall_hit)
-	add_child(preload("res://scripts/board/juice.gd").new())
+	var juice_fx: Node = preload("res://scripts/board/juice.gd").new()
+	add_child(juice_fx)
+	juice_fx.fx_finished.connect(func(): fx_lock = false)
 	hud.set_shots(shots_left, shots_total)
 	hud.set_target(run_objective, objective_state)
 	hud.set_money(Game.money)
@@ -374,6 +383,10 @@ func _unhandled_input(event: InputEvent) -> void:
 	# offers its own choices) can open the pause menu (ESC / Start).
 	if event.is_action_pressed("pause"):
 		_toggle_pause()
+		return
+	# W4/U1 playtest note: while a fireworks show plays the board owns the
+	# screen — every other action waits until the juice layer frees it.
+	if fx_lock:
 		return
 	if event.is_action_pressed("restart"):
 		# The win and result overlays play over the live board with no controls
@@ -1152,6 +1165,7 @@ func _embed(marble: RigidBody3D, hole: Dictionary, speed: float = 0.0) -> void:
 	if _def_has(&"copy_prev") and last_throw_score > 0:
 		base_value = last_throw_score
 	var breakdown := score_engine.evaluate_embed(base_value, _score_context(hole))
+	last_breakdown = breakdown
 	var boosted := breakdown.final()
 	pending_result = "Incrustada en muesca de %d: +%d" % [base_value, boosted]
 	throw_score = boosted
@@ -1232,9 +1246,11 @@ func _check_jackpot() -> void:
 		if Game.in_run():
 			Game.money += reward
 			Game.money_changed.emit(Game.money)
-		hud.flash(
-			"JACKPOT %s: +$%d"
-			% [objective_state.target_text(), reward],
+		(
+			hud
+			. flash(
+				"JACKPOT %s: +$%d" % [objective_state.target_text(), reward],
+			)
 		)
 	elif not satisfied and jackpot_paid:
 		# The pattern broke (a consumable bent the score, an embed pushed
@@ -2020,6 +2036,11 @@ func _place_bulb(pos: Vector3, mesh: SphereMesh) -> void:
 
 func _on_embed_celebrate(_notch_index: int, _value: int) -> void:
 	celebrate_left = 3.0
+	# W4/U1: while the fireworks show plays, the controls stay quiet; the
+	# juice layer's fx_finished unlocks (its fx_lock check sits after the
+	# pause branch in _unhandled_input).
+	if board_def != null and board_def.score_fx == &"fireworks":
+		fx_lock = true
 
 
 # --- Chests (D10) ------------------------------------------------------------

@@ -1,33 +1,44 @@
 extends Node
 ## Juice layer of the board (M0.5 seed + W4 fireworks): subscribes to
 ## EventBus and adds immediate feedback — the embed thunk, the floating
-## score popup, and the fireworks score effect (rework W4/U1, S13): on
-## every embed a firework trails from the hole's screen position to where
-## the score appears and explodes with a burst sized by the score.
+## score popup, and the fireworks score effect (rework W4/U1, S13 + user
+## playtest notes).
+##
+## Fireworks show, per embed: a fuse-colored rocket (naranja/amarillo/fuego)
+## launches from the hole's screen position, arcs to where the score appears,
+## and explodes sized by the marble's BASE score (breakdown.base_value, not
+## the boosted total). Every +Mult / xMult application in the breakdown adds
+## one more explosion to the finale, staggered so the show reads as a real
+## festival volley. Explosion colors are rolled randomly each time.
 ## BoardDef.score_fx selects the effect as data; unknown or empty styles
-## disable it, so every board opts in.
+## disable it, so every board opts in. The show reports back through
+## fx_finished so the board can lock the player controls while it plays.
 ## Audio is synthesized in-project (data/audio/thunk.wav): no licensed
 ## assets, public-domain-equivalent.
 
 const POPUP_RISE := 0.8
 const POPUP_LIFE := 0.8
 
-## Firework presentation (feria / juegos artificiales palette).
-const FIREWORK_COLORS := [
+## Fuse palette of the rocket trail: encendida, de hollow a blanco.
+const FUSE_COLORS := [
 	Color("fff3b0"),
 	Color("ffd166"),
-	Color("ef476f"),
-	Color("4deeea"),
-	Color("9ff0b5"),
+	Color("ff9f45"),
+	Color("ef6c33"),
 ]
+## Explosion time, per burst.
 const TRAIL_TIME := 0.55
-const BURST_TIME := 1.2
+const BURST_TIME := 1.1
+## Seconds between one multiplier explosion and the next.
+const STAGGER := 0.14
+
+signal fx_finished
 
 var board: Node3D
 var thunk: AudioStreamPlayer3D
 var fx_layer: CanvasLayer
-## Burst nodes alive right now, parented under fx_layer. The juice node
-## owns the registry so tests can read and clear the effect.
+## Shows rolled and not yet finished; fx_finished fires when it drains.
+var _active_shows := 0
 var _bursts: Array = []
 
 
@@ -42,7 +53,10 @@ func _ready() -> void:
 		push_warning("thunk.wav unavailable; embed sound disabled")
 	fx_layer = CanvasLayer.new()
 	fx_layer.name = "JuiceFX"
-	fx_layer.layer = 100
+	# Same layer as the HUD (1): draws over the board, under any hosted
+	# overlay scene (win/result use layer 2), so the fireworks never bury
+	# GANADOR or the shop (playtest note).
+	fx_layer.layer = 1
 	board.add_child(fx_layer)
 	EventBus.embed.connect(_on_embed)
 
@@ -77,25 +91,38 @@ func _popup(notch_index: int, value: int) -> void:
 	tween.chain().tween_callback(label.queue_free)
 
 
-## W4/U1 (S13): the cross-board fireworks score effect. Trails from the
-## hole's screen position to where the score appears (the HUD PUNTOS
-## number), then explodes with a burst sized by the scored value. Every
-## burst varies: petal palette, trail jitter and burst count are rolled
-## per firework so it reads as a real festival firework.
-func _spawn_firework(notch_index: int, value: int) -> void:
+## W4/U1 (S13 + playtest notes): the cross-board fireworks score effect.
+## The rocket size follows the marble's base score and every multiplier
+## application in this embed's breakdown adds an explosion to the finale.
+func _spawn_firework(notch_index: int, _value: int) -> void:
 	var def: BoardDef = board.board_def
 	if def == null or def.score_fx != &"fireworks":
 		return
-	var burst: FireworkBurst = FireworkBurst.new()
-	burst.power = float(maxi(value, 1))
+	var breakdown: ScoreBreakdown = board.get("last_breakdown")
+	var base: float = float(breakdown.base_value) if breakdown != null else 0.0
+	if base <= 0.0:
+		return
+	var extra := breakdown.add_mults.size() + breakdown.mults.size() if breakdown != null else 0
+	var burst: FireworkShow = FireworkShow.new()
+	burst.power = base
+	burst.extra_bursts = extra
 	burst.start_pos = _screen_hole_pos(notch_index)
 	burst.end_pos = _screen_score_pos()
+	burst.finished.connect(_on_show_finished)
 	fx_layer.add_child(burst)
 	_bursts.append(burst)
+	_active_shows += 1
+
+
+## When every show rolled so far has finished, hand the controls back.
+func _on_show_finished() -> void:
+	_active_shows = maxi(_active_shows - 1, 0)
+	if _active_shows == 0:
+		fx_finished.emit()
 
 
 ## The hole's painted position, projected to screen space by the board
-## camera (a little above the surface so the tracer leaves the notch).
+## camera (a little above the surface so the rocket leaves the notch).
 func _screen_hole_pos(notch_index: int) -> Vector2:
 	var cam := board.get_node_or_null("Camera") as Camera3D
 	if cam == null or notch_index < 0 or notch_index >= board.holes.size():
@@ -114,14 +141,9 @@ func _screen_score_pos() -> Vector2:
 	return rect.get_center() if rect.size.x > 0.0 else Vector2.INF
 
 
-## Burst nodes alive now; the newest one reads last.
+## Burst nodes rolled by this board (mostly for tests).
 func firework_bursts() -> Array:
-	var alive: Array = []
-	for burst in _bursts:
-		if is_instance_valid(burst) and burst.get_parent() != null:
-			alive.append(burst)
-	_bursts = alive
-	return alive
+	return _bursts.duplicate()
 
 
 func clear_fireworks() -> void:
@@ -129,15 +151,19 @@ func clear_fireworks() -> void:
 		if is_instance_valid(burst):
 			burst.queue_free()
 	_bursts.clear()
+	_active_shows = 0
 
 
-class FireworkBurst:
+class FireworkShow:
 	extends Node2D
-	## One firework: tracer phase from start_pos to end_pos, then a radial
-	## burst at end_pos. power is the scored value: it sizes the explosion.
-	const TRAIL_POINTS := 14
+	## One fireworks show: fuse-colored rocket from start_pos to end_pos,
+	## then the finale — a base explosion sized by power plus extra_bursts
+	## staggered explosions (one per multiplier application). Colors are
+	## rolled randomly; the rocket trail burns in the fuse palette.
+	signal finished
 
 	var power := 0.0
+	var extra_bursts := 0
 	var start_pos := Vector2.INF
 	var end_pos := Vector2.INF
 
@@ -146,34 +172,40 @@ class FireworkBurst:
 	var _exploded := false
 	var _past: PackedVector2Array = []
 	var _trail_wobble := 0.0
-	var _burst_count := 0
-	var _hue_shift := 0.0
 
 	func _ready() -> void:
 		_trail_wobble = randf_range(-26.0, 26.0)
-		_hue_shift = randf_range(-0.06, 0.06)
-		_burst_count = int(clampf(24.0 + power * 1.8, 24.0, 130.0))
+		# A show whose geometry never resolved still ends: no silent lock.
+		if start_pos == Vector2.INF or end_pos == Vector2.INF or power <= 0.0:
+			var bail := get_tree().create_timer(0.05)
+			bail.timeout.connect(func(): _end_show())
 
 	func _process(delta: float) -> void:
 		if start_pos == Vector2.INF or end_pos == Vector2.INF or power <= 0.0:
-			queue_free()
 			return
 		_t += delta
 		if _phase_trail and _t < TRAIL_TIME:
 			_past.append(_trail_head())
-			if _past.size() > TRAIL_POINTS:
+			if _past.size() > 14:
 				_past.remove_at(0)
 			queue_redraw()
 			return
 		_phase_trail = false
 		if not _exploded:
 			_exploded = true
-			_explode()
+			_finale()
 		queue_redraw()
-		if _t > TRAIL_TIME + BURST_TIME:
-			queue_free()
+		if _t > TRAIL_TIME + _show_time():
+			_end_show()
 
-	## Head of the tracer on a rising quadratic arc from the hole to the
+	func _end_show() -> void:
+		finished.emit()
+		queue_free()
+
+	func _show_time() -> float:
+		return BURST_TIME + extra_bursts * STAGGER
+
+	## Head of the rocket on a rising quadratic arc from the hole to the
 	## score, with gentle wobble so it never reads as a straight seam.
 	func _trail_head() -> Vector2:
 		var t := clampf(_t / TRAIL_TIME, 0.0, 1.0)
@@ -184,47 +216,69 @@ class FireworkBurst:
 		head.x += sin(_t * 34.0) * 6.0
 		return head
 
-	func _explode() -> void:
+	## Base explosion at the score (sized by power) plus one extra
+	## explosion per multiplier application, spread over the finale.
+	func _finale() -> void:
+		_explosion(end_pos, _explosion_radius(power))
+		for i in extra_bursts:
+			var delay := 0.05 + i * STAGGER
+			var t := get_tree().create_timer(delay)
+			var offset := (
+				Vector2(randf_range(-1, 1), randf_range(-1, 1)) * _explosion_radius(power) * 0.8
+			)
+			var at: Vector2 = end_pos + offset
+			t.timeout.connect(func(): _explosion(at, _explosion_radius(power) * 0.6))
+
+	func _explosion_radius(base: float) -> float:
+		return clampf(14.0 + base * 0.55, 16.0, 90.0)
+
+	func _explosion(at: Vector2, radius: float) -> void:
 		var burst := CPUParticles2D.new()
 		burst.one_shot = true
 		burst.emitting = true
-		burst.amount = _burst_count
+		burst.amount = int(clampf(26.0 + radius * 1.1, 26.0, 130.0))
 		burst.lifetime = BURST_TIME
 		burst.explosiveness = 1.0
 		burst.spread = 180.0
 		burst.gravity = Vector2(0, 340)
-		burst.initial_velocity_min = 60.0 + power * 3.0
-		burst.initial_velocity_max = 130.0 + power * 4.6
-		burst.scale_amount_min = 2.4
-		burst.scale_amount_max = 4.6
-		burst.damping_min = 60.0
-		burst.damping_max = 120.0
+		burst.initial_velocity_min = radius * 0.9
+		burst.initial_velocity_max = radius * 1.7
+		burst.scale_amount_min = 2.2
+		burst.scale_amount_max = 4.4
+		burst.damping_min = 50.0
+		burst.damping_max = 110.0
 		burst.direction = Vector2.UP
-		var ramp := Gradient.new()
-		ramp.set_color(0, Color(1, 1, 1, 1))
-		ramp.set_color(1, Color(1, 1, 1, 0))
-		burst.color_ramp = ramp
+		var fade := Gradient.new()
+		fade.set_color(0, Color(1, 1, 1, 1))
+		fade.set_color(1, Color(1, 1, 1, 0))
+		burst.color_ramp = fade
+		# Random colors, rolled per explosion: a random pair of hues builds
+		# the shell, so every read of the show is different.
 		var colors := Gradient.new()
-		colors.set_color(0, FIREWORK_COLORS[randi() % FIREWORK_COLORS.size()])
-		colors.set_color(1, FIREWORK_COLORS[randi() % FIREWORK_COLORS.size()])
+		var hot := Color.from_hsv(randf(), randf_range(0.55, 0.95), 1.0)
+		var cool := Color.from_hsv(randf(), randf_range(0.55, 0.95), 1.0)
+		hot.a = 1.0
+		cool.a = 1.0
+		colors.set_color(0, hot)
+		colors.set_color(1, cool)
 		burst.color_initial_ramp = colors
-		burst.position = end_pos
+		burst.position = at
 		add_child(burst)
 
 	func _draw() -> void:
 		if _phase_trail:
+			# The rocket burns as a lit fuse: bright hollow-core sparks.
 			for i in _past.size():
 				var p := _past[i]
-				var age := float(i) / float(TRAIL_POINTS)
-				draw_circle(p, 2.0 + age * 2.6, _palette(age))
+				var age := float(i) / float(14.0)
+				draw_circle(p, 2.0 + age * 2.4, _fuse_color(age, 1.0 - age * 0.35))
 			return
-		# Flash of the explosion: a bright ball that fades as fast.
+		# Flash of the explosion: a bright ball that fades fast.
 		var f := clampf((_t - TRAIL_TIME) * 3.2, 0.0, 1.0)
-		var r := 18.0 + power * 0.9 + f * 26.0
-		draw_circle(end_pos, r, Color(1, 1, 1, (1.0 - f) * 0.5))
+		var r := _explosion_radius(power) * (0.4 + f * 0.6)
+		draw_circle(end_pos, r, Color(1, 0.92, 0.75, (1.0 - f) * 0.5))
 
-	func _palette(age: float) -> Color:
-		var base: Color = FIREWORK_COLORS[randi() % FIREWORK_COLORS.size()]
-		base.h += _hue_shift
-		base.a = 0.9 - age * 0.4
-		return base
+	func _fuse_color(age: float, alpha: float) -> Color:
+		var color: Color = FUSE_COLORS[mini(int(age * FUSE_COLORS.size()), FUSE_COLORS.size() - 1)]
+		color.a = clampf(alpha, 0.0, 1.0)
+		return color

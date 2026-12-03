@@ -18,7 +18,7 @@ S14 (user, Crate mechanics kept): "La mecánica se queda simple como está" (Coh
 
 ## Tasks
 
-- T1 [S13,S14] Cohete unit: board_01 re-themed to Cohete (feria espacial / juegos artificiales) + cross-board fireworks score effect, enabled only on Cohete for the first pass; committed with a headless regression suite. Commit: W4/U1.
+- T1 [S13,S14] DONE commit 9d0b300. Cohete unit: board_01 re-themed to Cohete (feria espacial / juegos artificiales) + cross-board fireworks score effect, enabled only on Cohete for the first pass; committed with a headless regression suite. Commit: W4/U1.
 - T2 [S2] Define the remaining 8 pool boards with the user, one at a time (Guacamole, El Yoyo, El Fantasma, La Rana, Orión, El Espejo new definition, Básquetbol de Feria, El Diablo). Commit: one unit per board.
 - T3 [S3,S5] Run of 5: Cohete fixed first, 3 random pool picks, El Diablo fixed last (boss with 3 trap/void holes visible at turn start); old 25 boards leave the run roster but stay reachable in the debug picker. Commit: W4/U-run.
 - T4 [S4] Demo polish per board: juice, music, sounds, complete mechanics. Commit: per-board units.
@@ -29,3 +29,7 @@ S14 (user, Crate mechanics kept): "La mecánica se queda simple como está" (Coh
 - L1 (user, verbatim): "Dejamos todos los tableros hasta ahora solo para el modo debug, vamos a definir en conjunto como se comportan los tableros del vertical slice. Los que ya existen y se mantienen en el vertical slice son Cohete (El tablero básico inicial), Guacamole, El fantasma, El espejo (este cambiará su definición). Los que se definiran como tableros nuevos serán El yoyo, la rana, orión, Básquetbol y el Diablo. Vamos construyendo tablero por tablero de la run en los primeros 5 tableros, el primero siempre será Cohetes y el último siempre será el diablo, los otros tres serán tableros aleatorios dentro del pool de los que se definieron. El objetivo es dejar estos tableros lo suficientemente pulidos como para presentarlos como demo, incluyendo el juice, musica, sonidos y mecánicas completas"
 - L2 (user, verbatim): "Vertical slice son los 9 tableros en una run de 5 tableros"
 - L3 (user, Cohete definition, verbatim): "La mecánica se queda simple como está, el tema son cohetes y juegos artificiales, el juice que se agrega es un efecto que estará permanentemente en todos los tableros, es el efecto de un fuego artificial que se dibuja desde la posición en pantalla donde se realizó la anotación en el agujero, hasta la posición donde aparece la puntuación terminando con una explosión de juego artificial del tamaño variable en base a la cantidad de la anotación, esta animación debe variar y verse como un fuego artificial, vamos a probar solamente arrancar con este efecto en el tablero inicial cohete. Luego vamos a iterar sobre otros efectos que estarán presentes en todo el aspecto y juice del juego, hasta tener el primer tablero bien pulido"
+
+
+## Log
+- L4: U1 delivered (commit 9d0b300): BoardDef.score_fx data gate, fireworks in juice.gd (tracer hole->HUD score + burst sized by value, varied palette/jitter/count), board 1 Cohete-only for now. RED->GREEN suite tests/cochete.gd; themes fixed backdrop_speed range; smoke/hooks/run_loop/scene_structure/objectives green.

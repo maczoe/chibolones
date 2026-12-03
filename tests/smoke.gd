@@ -43,6 +43,13 @@ func _run() -> void:
 	var attempts := 0
 	while board.shots_left > 0 and attempts < 40:
 		attempts += 1
+		# The fireworks show locks the controls while it plays (W4), so
+		# every attempt waits for its fx_finished unlock before touching
+		# the throw flow.
+		var wait_show := 0
+		while board.fx_lock and wait_show < 400:
+			wait_show += 1
+			await _frames(1)
 		# Exercise camera mode once: enter, pan, exit, and confirm the
 		# camera returns to its base spot and the round still flows.
 		if attempts == 2:

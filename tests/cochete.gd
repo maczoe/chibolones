@@ -32,9 +32,7 @@ func _ensure_autoloads() -> void:
 			root.add_child(node)
 	game = root.get_node("Game")
 	content = root.get_node("ContentDB")
-	root.get_node("EventBus").embed.connect(
-		func(index, value): embeds.append([index, value])
-	)
+	root.get_node("EventBus").embed.connect(func(index, value): embeds.append([index, value]))
 
 
 func _run() -> void:
@@ -65,10 +63,7 @@ func _test_cohete_def() -> void:
 	_check(def != null, "board 1 should load a BoardDef")
 	if def == null:
 		return
-	_check(
-		def.theme_name == "Cohete",
-		"board 1 theme should be Cohete, got '%s'" % def.theme_name
-	)
+	_check(def.theme_name == "Cohete", "board 1 theme should be Cohete, got '%s'" % def.theme_name)
 	_check(
 		def.score_fx == &"fireworks",
 		"board 1 should select the fireworks score effect, got '%s'" % def.score_fx
@@ -102,28 +97,39 @@ func _test_fireworks_on_embed() -> void:
 	board._embed(marble, hole)
 	await physics_frame
 	_check(embeds.size() == 1, "the embed should fire, got %s" % str(embeds))
+	_check(board.fx_lock, "the animation should lock the controls")
+	if juice == null:
+		board.queue_free()
+		return
 	var burst: Array = juice.firework_bursts()
 	_check(burst.size() >= 1, "an embed should spawn a firework burst")
+	var fw: Object = null
 	if burst.size() >= 1:
-		var fw: Object = burst[burst.size() - 1]
-		_check(fw.get("power") > 0.0, "the burst should carry a power")
+		fw = burst[burst.size() - 1]
 		_check(
-			is_equal_approx(float(fw.get("power")), float(embeds[0][1])),
-			"the burst power should track the scored value, got %s for %s"
-				% [str(fw.get("power")), str(embeds[0][1])]
+			is_equal_approx(float(fw.get("power")), float(board.last_breakdown.base_value)),
+			(
+				"the rocket size should follow the marble's base score, got %s for %s"
+				% [str(fw.get("power")), str(board.last_breakdown.base_value)]
+			)
+		)
+		_check(
+			fw.get("extra_bursts") == _mult_applications(board),
+			(
+				"every multiplier application should add an explosion, got %s for %s"
+				% [str(fw.get("extra_bursts")), str(_mult_applications(board))]
+			)
 		)
 		_check(
 			fw.get("start_pos") != Vector2.INF,
 			"the burst should start at the hole's screen position"
 		)
-		_check(
-			fw.get("end_pos") != Vector2.INF,
-			"the burst should end where the score appears"
-		)
-		_check(
-			fw.get_parent() == juice.fx_layer,
-			"the burst should live in the juice fx layer"
-		)
+		_check(fw.get("end_pos") != Vector2.INF, "the burst should end where the score appears")
+	if fw != null:
+		_check(fw.get_parent() == juice.fx_layer, "the burst should live in the juice fx layer")
+	# The lock releases when the animation ends.
+	await juice.fx_finished
+	_check(not board.fx_lock, "the controls should unlock when the animation ends")
 	board.active_marbles.clear()
 	board.settle_times.clear()
 	board.queue_free()
@@ -150,8 +156,7 @@ func _test_fireworks_off_by_default() -> void:
 	await physics_frame
 	if juice != null:
 		_check(
-			juice.firework_bursts().is_empty(),
-			"a def without score_fx should not fire fireworks"
+			juice.firework_bursts().is_empty(), "a def without score_fx should not fire fireworks"
 		)
 	board.active_marbles.clear()
 	board.settle_times.clear()
@@ -164,6 +169,15 @@ func _juice(board: Node3D) -> Object:
 		if child.has_method("firework_bursts"):
 			return child
 	return null
+
+
+## How many +Mult / xMult applications the breakdown applied this embed:
+## each one adds an explosion to the show.
+func _mult_applications(board: Node3D) -> int:
+	var breakdown: ScoreBreakdown = board.last_breakdown
+	if breakdown == null:
+		return 0
+	return breakdown.add_mults.size() + breakdown.mults.size()
 
 
 func _free_hole(board: Node3D) -> Dictionary:
