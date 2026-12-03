@@ -269,17 +269,28 @@ func _configure_sparks(cfg: Dictionary, color: Color) -> void:
 	var mat: ParticleProcessMaterial = _sparks.process_material
 	mat.initial_velocity_min = cfg["speed_min"]
 	mat.initial_velocity_max = cfg["speed_max"]
-	mat.scale_min = cfg["scale_min"]
-	mat.scale_max = cfg["scale_max"]
+	# Smaller sparks (round 3): overall particle size cut, so the shell
+	# reads crisper.
+	mat.scale_min = cfg["scale_min"] * 0.65
+	mat.scale_max = cfg["scale_max"] * 0.65
 
-	# Color gradient: warm white core -> main color -> transparent.
+	# Color gradient: warm white core -> main color -> transparent. A
+	# random subset of the sparks stays white-hot through the whole ramp
+	# (round 3 of the look), so the burst mixes colored shells with white
+	# glints instead of a single flat color.
 	var gradient := Gradient.new()
-	gradient.set_color(0, Color(1.0, 0.96, 0.85, 1.0))
-	gradient.add_point(0.2, color)
-	gradient.add_point(0.75, Color(color.r * 0.85, color.g * 0.75, color.b * 0.9, 0.55))
-	gradient.set_color(
-		gradient.get_point_count() - 1, Color(color.r * 0.4, color.g * 0.4, color.b * 0.4, 0.0)
-	)
+	var white_hot := randf() < 0.3
+	if white_hot:
+		gradient.set_color(0, Color(1.0, 1.0, 1.0, 1.0))
+		gradient.add_point(0.55, Color(1.0, 0.98, 0.9, 0.9))
+		gradient.set_color(gradient.get_point_count() - 1, Color(1.0, 0.9, 0.75, 0.0))
+	else:
+		gradient.set_color(0, Color(1.0, 0.96, 0.85, 1.0))
+		gradient.add_point(0.2, color)
+		gradient.add_point(0.75, Color(color.r * 0.85, color.g * 0.75, color.b * 0.9, 0.55))
+		gradient.set_color(
+			gradient.get_point_count() - 1, Color(color.r * 0.4, color.g * 0.4, color.b * 0.4, 0.0)
+		)
 
 	var grad_tex := GradientTexture1D.new()
 	grad_tex.gradient = gradient
