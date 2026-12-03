@@ -109,6 +109,13 @@ enum ObjectiveKind { THRESHOLD, EXACT, RANGE, LIST, MATH, ANY }
 ## resolved through ContentDB into a BoardModifierDef. Empty = no rule.
 @export var modifiers: Array[StringName] = []
 
+@export_group("Score FX")
+## Presentation effect fired when a marble scores. A style id resolved by
+## the juice layer ("" disables it): &"fireworks" draws the W4 firework
+## from the hole's screen position to where the score appears and
+## explodes with a burst sized by the score (rework S13).
+@export var score_fx: StringName = &""
+
 @export_group("Theme style")
 ## Play surface color (the pinball-cabinet interior).
 @export var board_color: Color = Color("5b34a6")

@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
+  <!-- Cohete: dark fair night, rocket and stars -->
+  <rect x="60" y="96" width="392" height="320" rx="40" fill="#101B3A" stroke="#0B1226" stroke-width="14"/>
+  <g fill="#2A3C6B">
+    <circle cx="150" cy="150" r="7"/>
+    <circle cx="330" cy="140" r="5"/>
+    <circle cx="400" cy="200" r="6"/>
+    <circle cx="120" cy="330" r="5"/>
+    <circle cx="420" cy="340" r="7"/>
+    <circle cx="240" cy="360" r="4"/>
+  </g>
+  <!-- little festival rockets at the corners -->
+  <g stroke="#FFB347" stroke-width="6" stroke-linecap="round">
+    <line x1="110" y1="360" x2="150" y2="390"/>
+    <line x1="410" y1="360" x2="370" y2="390"/>
+  </g>
+  <!-- rocket body -->
+  <g transform="rotate(45 256 250)">
+    <path d="M256 150 C 292 200 292 300 274 330 L 238 330 C 220 300 220 200 256 150 Z" fill="#EFF2FA" stroke="#0B1226" stroke-width="10"/>
+    <circle cx="256" cy="240" r="20" fill="#FF9F45" stroke="#0B1226" stroke-width="8"/>
+    <path d="M238 330 L 214 372 L 244 352 Z" fill="#EF476F" stroke="#0B1226" stroke-width="8"/>
+    <path d="M274 330 L 298 372 L 268 352 Z" fill="#EF476F" stroke="#0B1226" stroke-width="8"/>
+    <path d="M248 330 L 264 330 L 256 392 Z" fill="#FFD166" stroke="#0B1226" stroke-width="6"/>
+  </g>
+</svg>

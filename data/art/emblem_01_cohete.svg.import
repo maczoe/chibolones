@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://b7fxrwet7vdqv"
-path="res://.godot/imported/emblem_01_classic.svg-f6b9e890798d74bd1522217e8cfffc8d.ctex"
+uid="uid://bedx8e5gv1u3n"
+path="res://.godot/imported/emblem_01_cohete.svg-96cbd95a539d0b7e5bb12f5efe5349d6.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://data/art/emblem_01_classic.svg"
-dest_files=["res://.godot/imported/emblem_01_classic.svg-f6b9e890798d74bd1522217e8cfffc8d.ctex"]
+source_file="res://data/art/emblem_01_cohete.svg"
+dest_files=["res://.godot/imported/emblem_01_cohete.svg-96cbd95a539d0b7e5bb12f5efe5349d6.ctex"]
 
 [params]
 
