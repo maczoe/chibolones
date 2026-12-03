@@ -94,6 +94,26 @@ func set_score(value: int) -> void:
 	_update_objective()
 
 
+## W4 firework show, phase 2: the score lands at the detonation. The new
+## number pops with a scale bounce and a hue sweep, so the read trails the
+## explosion instead of a dry text swap.
+func score_pop() -> void:
+	var pop_hue := randf_range(0.0, 1.0)
+	label_score.pivot_offset = label_score.size / 2.0
+	var tween := create_tween()
+	tween.set_parallel(true)
+	label_score.scale = Vector2(0.7, 0.7)
+	(
+		tween
+		. tween_property(label_score, "scale", Vector2.ONE, 0.28)
+		. set_ease(Tween.EASE_OUT)
+		. set_trans(Tween.TRANS_BACK)
+	)
+	tween.tween_method(
+		func(h: float): label_score.modulate = Color.from_hsv(h, 0.5, 1.0), pop_hue, 0.0, 0.28
+	)
+
+
 ## Run objective for this board. Boards played without a run (headless
 ## tests) pass 0 and no state, and show no objective stat. The rework (S2)
 ## shows the RISING MINIMUM as the target line for every board; a pattern

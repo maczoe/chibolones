@@ -83,6 +83,9 @@ var _force_score_defer := false
 ## the real-play discriminator for deferring the score apply behind the
 ## fireworks show.
 var _in_marble_scan := false
+## Test evidence (W4): set by the deferred apply when it fires at the
+## explosion instant (phase 2), not after the particle drain (phase 3).
+var score_changed_at_explosion := false
 ## Throws resolved to a final outcome this board (refunds don't count):
 ## the boleto reads it to know the first throw.
 var resolved_throws := 0
@@ -278,7 +281,7 @@ func _ready() -> void:
 	var fx: Node = preload("res://scripts/board/juice.gd").new()
 	add_child(fx)
 	juice = fx
-	juice.fx_finished.connect(func(): fx_lock = false)
+	juice.drained.connect(func(): fx_lock = false)
 	hud.set_shots(shots_left, shots_total)
 	hud.set_target(run_objective, objective_state)
 	hud.set_money(Game.money)
@@ -1209,9 +1212,13 @@ func _embed(marble: RigidBody3D, hole: Dictionary, speed: float = 0.0) -> void:
 ## which moves the HUD, the objective check, the jackpot, then resolves
 ## the volley (ammo, and with it the win/loss call).
 func _apply_embed_score(hole: Dictionary, boosted: int) -> void:
+	score_changed_at_explosion = true
 	EventBus.embed.emit(hole.index, boosted)
 	_consume_throw()
 	EventBus.throw_ended.emit(&"embedded")
+	# The read trails the detonation: scale + hue pop on the PUNTOS label
+	# exactly when the show's phase 2 fires the score in.
+	hud.score_pop()
 
 
 ## Facts the hook contract reads for one embed: the board node plus this

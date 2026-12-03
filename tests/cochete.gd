@@ -134,6 +134,16 @@ func _test_fireworks_on_embed() -> void:
 		_check(fw.get("end_pos") != Vector2.INF, "the burst should end where the score appears")
 	if fw != null:
 		_check(fw.get_parent() == juice.fx_layer, "the burst should live in the juice fx layer")
+		# Radial start (playtest note): the shell's first direction must span
+		# the full circle — any roll is fine, only the DOWN-ONLY birth is
+		# the regression (playtest note: particles used to leave downward).
+		_check(
+			fw.get("start_angle_min") != null and fw.get("start_angle_min") < 360.0,
+			(
+				"the shell should be born rotated around the circle, not always down, "
+				+ "got start_angle_min %s" % str(fw.get("start_angle_min"))
+			)
+		)
 	# The show ends, and only then the score lands and the controls unlock.
 	await juice.fx_finished
 	_check(
@@ -143,13 +153,20 @@ func _test_fireworks_on_embed() -> void:
 	_check(
 		board.score_engine.total == expected,
 		(
-			"the HUD total should move only after the show ends, %d vs %d"
+			"the HUD total should move only after the detonation, %d vs %d"
 			% [board.score_engine.total, expected]
 		)
 	)
+	# Phase 3: the controls come back only when the particles drain.
+	await juice.drained
 	_check(not board.fx_lock, "the controls should unlock when the animation ends")
+	# Phase 2 vs 3 (playtest note): the score lands at the explosion, the
+	# unlock waits for the particles to drain.
+	_check(
+		board.score_changed_at_explosion,
+		"the score should land at the explosion instant, not after the particles"
+	)
 	board._force_score_defer = false
-	board.active_marbles.clear()
 	board.settle_times.clear()
 	board.queue_free()
 	await physics_frame

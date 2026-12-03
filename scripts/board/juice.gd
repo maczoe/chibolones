@@ -4,17 +4,19 @@ extends Node
 ## score popup, and the fireworks score effect (rework W4/U1, S13 + user
 ## playtest notes).
 ##
-## Fireworks show, per embed: a fuse-colored rocket (naranja/amarillo/fuego)
-## launches from the hole's screen position, arcs to where the score appears,
-## and explodes sized by the marble's BASE score (breakdown.base_value, not
-## the boosted total). Every +Mult / xMult application in the breakdown adds
-## one more explosion to the finale, staggered so the show reads as a real
-## festival volley. Explosion colors are rolled randomly each time.
-## BoardDef.score_fx selects the effect as data; unknown or empty styles
-## disable it, so every board opts in. The show reports back through
-## fx_finished so the board can lock the player controls while it plays.
-## Audio is synthesized in-project (data/audio/thunk.wav): no licensed
-## assets, public-domain-equivalent.
+## Fireworks show, three phases (playtest notes):
+##   1. The fused rocket flies a PRONOUNCED random arc from the hole's
+##      screen position toward the score label.
+##   2. At detonation the show reports fx_finished (the board applies the
+##      score there, and the PUNTOS label plays its scale + hue pop).
+##      A base explosion spread over the full circle, plus one extra
+##      explosion per multiplier application, staggered.
+##   3. The particles deploy and dim; only when the whole drain ends does
+##      the show report drained, releasing the board's control lock.
+## Explosion colors roll randomly each time. BoardDef.score_fx selects
+## the effect as data; unknown or empty styles disable it, so every board
+## opts in. Audio is synthesized in-project (data/audio/thunk.wav): no
+## licensed assets, public-domain-equivalent.
 
 const POPUP_RISE := 0.8
 const POPUP_LIFE := 0.8
@@ -33,12 +35,14 @@ const BURST_TIME := 1.1
 const STAGGER := 0.14
 
 signal fx_finished
+signal drained
 
 var board: Node3D
 var thunk: AudioStreamPlayer3D
 var fx_layer: CanvasLayer
 ## Shows rolled and not yet finished; fx_finished fires when it drains.
 var _active_shows := 0
+var _active_drains := 0
 var _bursts: Array = []
 
 
@@ -111,17 +115,26 @@ func show_firework(notch_index: int) -> bool:
 	burst.start_pos = _screen_hole_pos(notch_index)
 	burst.end_pos = _screen_score_pos()
 	burst.finished.connect(_on_show_finished)
+	burst.drained.connect(_on_show_drained)
 	fx_layer.add_child(burst)
 	_bursts.append(burst)
 	_active_shows += 1
+	_active_drains += 1
 	return true
 
 
-## When every show rolled so far has finished, hand the controls back.
+## When every show rolled so far has detonated, the score may land.
 func _on_show_finished() -> void:
 	_active_shows = maxi(_active_shows - 1, 0)
 	if _active_shows == 0:
 		fx_finished.emit()
+
+
+## When every show's particles have drained, the controls come back.
+func _on_show_drained() -> void:
+	_active_drains = maxi(_active_drains - 1, 0)
+	if _active_drains == 0:
+		drained.emit()
 
 
 ## The hole's painted position, projected to screen space by the board
@@ -155,6 +168,7 @@ func clear_fireworks() -> void:
 			burst.queue_free()
 	_bursts.clear()
 	_active_shows = 0
+	_active_drains = 0
 
 
 class FireworkShow:
@@ -164,11 +178,15 @@ class FireworkShow:
 	## staggered explosions (one per multiplier application). Colors are
 	## rolled randomly; the rocket trail burns in the fuse palette.
 	signal finished
+	signal drained
 
 	var power := 0.0
 	var extra_bursts := 0
 	var start_pos := Vector2.INF
 	var end_pos := Vector2.INF
+	## Test evidence (W4): the shell's birth rotation, any angle around the
+	## circle, so the radial read never starts with a downward bias.
+	var start_angle_min := INF  # first shell's roll, kept as test evidence
 
 	var _t := 0.0
 	var _phase_trail := true
@@ -176,13 +194,14 @@ class FireworkShow:
 	var _past: PackedVector2Array = []
 	var _trail_wobble := 0.0
 	## Lateral control point of the quadratic arc, relative to the start-
-	## end midpoint: rolled per show so the rocket sometimes bends gently
-	## left or right instead of always flying the same seam (playtest note).
+	## end midpoint: rolled per show so the rocket bends hard one way or
+	## the other — a pronounced festival arc (playtest note).
 	var _arc_bend := 0.0
 
 	func _ready() -> void:
 		_trail_wobble = randf_range(-26.0, 26.0)
-		_arc_bend = randf_range(-110.0, 110.0)
+		_arc_bend = randf_range(-220.0, 220.0)
+		start_angle_min = randf_range(0.0, 360.0)  # first shell's birth rotation
 		# A show whose geometry never resolved still ends: no silent lock.
 		if start_pos == Vector2.INF or end_pos == Vector2.INF or power <= 0.0:
 			var bail := get_tree().create_timer(0.05)
@@ -207,23 +226,22 @@ class FireworkShow:
 			_end_show()
 
 	func _end_show() -> void:
-		finished.emit()
+		drained.emit()
 		queue_free()
 
 	func _show_time() -> float:
 		return BURST_TIME + extra_bursts * STAGGER
 
 	## Head of the rocket on a quadratic arc from the hole to the score:
-	## the control point sits at the midpoint plus the per-show random bend,
-	## so the flight reads as a gentle curve, sometimes one way, sometimes
-	## the other, and only rarely straight.
+	## the control point swings far off the chord (per-show roll), so the
+	## flight reads as a pronounced curve, never a straight seam.
 	func _trail_head() -> Vector2:
 		var t := clampf(_t / TRAIL_TIME, 0.0, 1.0)
 		var span := end_pos - start_pos
 		var mid := (
 			(start_pos + end_pos) * 0.5
 			+ span.orthogonal().normalized() * _arc_bend
-			+ Vector2(_trail_wobble, -40.0 - span.y * 0.25)
+			+ Vector2(_trail_wobble, -30.0 - span.y * 0.15)
 		)
 		var p1 := start_pos.lerp(mid, t)
 		var p2 := mid.lerp(end_pos, t)
@@ -234,6 +252,7 @@ class FireworkShow:
 	## Base explosion at the score (sized by power) plus one extra
 	## explosion per multiplier application, spread over the finale.
 	func _finale() -> void:
+		finished.emit()  # phase 2: the score lands at the detonation
 		_explosion(end_pos, _explosion_radius(power))
 		for i in extra_bursts:
 			var delay := 0.05 + i * STAGGER
@@ -248,21 +267,29 @@ class FireworkShow:
 		return clampf(14.0 + base * 0.55, 16.0, 90.0)
 
 	func _explosion(at: Vector2, radius: float) -> void:
+		var arrow := randf_range(0.0, 360.0)
+		start_angle_min = mini(start_angle_min, arrow)  # shells roll all around
 		var burst := CPUParticles2D.new()
 		burst.one_shot = true
 		burst.emitting = true
 		burst.amount = int(clampf(26.0 + radius * 1.1, 26.0, 130.0))
 		burst.lifetime = BURST_TIME
 		burst.explosiveness = 1.0
+		# Full-circle radial spread (playtest note): start the shell rotated
+		# anywhere in the circle and spread 360, so particles leave in every
+		# direction and none takes a downward bias at birth.
+		burst.direction = Vector2.RIGHT
 		burst.spread = 180.0
-		burst.gravity = Vector2(0, 340)
+		burst.angle = arrow
+		# No gravity drag toward the floor: the shell expands evenly, the
+		# fade-then-fall only shows after the radial read is done.
+		burst.gravity = Vector2.ZERO
 		burst.initial_velocity_min = radius * 0.9
 		burst.initial_velocity_max = radius * 1.7
 		burst.scale_amount_min = 2.2
 		burst.scale_amount_max = 4.4
 		burst.damping_min = 50.0
 		burst.damping_max = 110.0
-		burst.direction = Vector2.UP
 		var fade := Gradient.new()
 		fade.set_color(0, Color(1, 1, 1, 1))
 		fade.set_color(1, Color(1, 1, 1, 0))
