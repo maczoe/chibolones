@@ -172,9 +172,14 @@ class FireworkShow:
 	var _exploded := false
 	var _past: PackedVector2Array = []
 	var _trail_wobble := 0.0
+	## Lateral control point of the quadratic arc, relative to the start-
+	## end midpoint: rolled per show so the rocket sometimes bends gently
+	## left or right instead of always flying the same seam (playtest note).
+	var _arc_bend := 0.0
 
 	func _ready() -> void:
 		_trail_wobble = randf_range(-26.0, 26.0)
+		_arc_bend = randf_range(-110.0, 110.0)
 		# A show whose geometry never resolved still ends: no silent lock.
 		if start_pos == Vector2.INF or end_pos == Vector2.INF or power <= 0.0:
 			var bail := get_tree().create_timer(0.05)
@@ -205,11 +210,18 @@ class FireworkShow:
 	func _show_time() -> float:
 		return BURST_TIME + extra_bursts * STAGGER
 
-	## Head of the rocket on a rising quadratic arc from the hole to the
-	## score, with gentle wobble so it never reads as a straight seam.
+	## Head of the rocket on a quadratic arc from the hole to the score:
+	## the control point sits at the midpoint plus the per-show random bend,
+	## so the flight reads as a gentle curve, sometimes one way, sometimes
+	## the other, and only rarely straight.
 	func _trail_head() -> Vector2:
 		var t := clampf(_t / TRAIL_TIME, 0.0, 1.0)
-		var mid := (start_pos + end_pos) * 0.5 + Vector2(_trail_wobble, -90.0)
+		var span := end_pos - start_pos
+		var mid := (
+			(start_pos + end_pos) * 0.5
+			+ span.orthogonal().normalized() * _arc_bend
+			+ Vector2(_trail_wobble, -40.0 - span.y * 0.25)
+		)
 		var p1 := start_pos.lerp(mid, t)
 		var p2 := mid.lerp(end_pos, t)
 		var head := p1.lerp(p2, t)
