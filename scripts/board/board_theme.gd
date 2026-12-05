@@ -95,7 +95,7 @@ func setup(owner_board: Node3D, defs: Array[BoardModifierDef]) -> void:
 	if mole_trap_count > 0:
 		_start_moles()
 	if mirror_score:
-		_paint_mirror_beam()
+		call_deferred("_paint_mirror_beam")
 
 
 ## Espejo (new definition): a light beam over the middle band of holes,

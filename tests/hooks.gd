@@ -323,6 +323,10 @@ func _test_mirror_score() -> void:
 	# hole symmetric across the middle row of the beam.
 	var board := _open_board_with([content.modifier_def(&"espejo")])
 	await physics_frame
+	_check(
+		board.get_node_or_null("MirrorBeam") != null,
+		"the espejo board should paint its center glass marker after the holes build"
+	)
 	var center: Dictionary = {}
 	for hole in board.holes:
 		if hole.col == (board.board_def.cols - 1) / 2:
