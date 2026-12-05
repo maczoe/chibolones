@@ -15,6 +15,7 @@ S5 (user): "Vertical slice son los 9 tableros en una run de 5 tableros"
 S12 (feature, rework-balatro-core.md) quote of the board list: "tablero básico con temática de Juegos artificiales / Cohetes, Guacamole, El Yoyo, El Fantasma, La Rana, Orión, El Espejo, Básquetbol de Feria y El Diablo (Jefe del bloque 1 con 3 agujeros nulos visibles al inicio del turno)".
 S13 (user, firework juice): "el juice que se agrega es un efecto que estará permanentemente en todos los tableros, es el efecto de un fuego artificial que se dibuja desde la posición en pantalla donde se realizó la anotación en el agujero, hasta la posición donde aparece la puntuación terminando con una explosión de juego artificial del tamaño variable en base a la cantidad de la anotación, esta animación debe variar y verse como un fuego artificial, vamos a probar solamente arrancar con este efecto en el tablero inicial cohete."
 S14 (user, Crate mechanics kept): "La mecánica se queda simple como está" (Cohete).
+S15 (user, Guacamole definition): "Mantenemos igual, pero con 4 topos" y el tiro que cae en un topo vivo queda "Tiro anulado (hoy)".
 
 ## Tasks
 
@@ -39,3 +40,4 @@ S14 (user, Crate mechanics kept): "La mecánica se queda simple como está" (Coh
 - L8: playtest round 2 (commit 0791e67): three-phase show — (1) rocket arc pronounced (bend +-220 px), (2) detonation fires fx_finished, board applies score there and PUNTOS label pops (scale TRANS_BACK + random hue sweep; hud.score_pop), shells burst radially (born rotated anywhere in circle, gravity ZERO during expansion), (3) particles drain before juice.drained releases fx_lock.
 - L9: user rejected the burst look (commit 4dbee07): explosion rebuilt on the user-supplied SingleFirework class (scripts/board/firework.gd — soft-circle texture, core->color->fade ramp, flash particle, shockwave double ring, tiers PEQUENA/GRANDE/MEGA/MEDIANA). FireworkShow fires shells tiered by base power; glow-enabled WorldEnvironment raised palette RGB >1.0 for bloom. Phases/ordering/rocket arc/fuse trail unchanged.
 - L10: look round 3 (commit 7043683): sparks cut to 65% tier size; each shell rolls 30% chance of a white-hot ramp (white -> warm white -> gold fade) so bursts mix color shells with white glints.
+- L11 (user, verbatim): "Mantenemos igual, pero con 4 topos" (mecánica Guacamole) y penalti de topo vivo: "Tiro anulado (hoy)". Commit: mole_trap_count 5->4 en data/modifiers/guacamole.tres + hooks suite expectation; RED->GREEN (hooks, objectives, themes).
