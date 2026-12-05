@@ -17,6 +17,7 @@ S13 (user, firework juice): "el juice que se agrega es un efecto que estará per
 S14 (user, Crate mechanics kept): "La mecánica se queda simple como está" (Cohete).
 S15 (user, Guacamole definition): "Mantenemos igual, pero con 4 topos" y el tiro que cae en un topo vivo queda "Tiro anulado (hoy)".
 S16 (user, El Fantasma definition): "Mantener como está" (muesca fantasma por tiro, parpadeo cada 2s, solo cuenta visible).
+S17 (user, El Espejo new definition, verbatim): "1. Hay un haz de luz en la fila de en medio de los agujeros, indicando que es el centro del tablero. 2. Los aguajeros del centro solo anotan un valor normal. 3. Los agujeros de izquierda o derecha anotan el valor base de su agujero contrario simétrico (si la fila tiene los mismos valores es el doble a efectos prácticos, pero si se requiere el mismo efecto espejo se debe calcular cual es el valor del agujero contrario de manera simétrica al otro lado del centro)". Ambigüedad resuelta por el usuario en pregunta: el agujero de lado anota "Propio + espejado" (con fila simétrica da 2x).
 
 ## Tasks
 
@@ -43,3 +44,4 @@ S16 (user, El Fantasma definition): "Mantener como está" (muesca fantasma por t
 - L10: look round 3 (commit 7043683): sparks cut to 65% tier size; each shell rolls 30% chance of a white-hot ramp (white -> warm white -> gold fade) so bursts mix color shells with white glints.
 - L11 (user, verbatim): "Mantenemos igual, pero con 4 topos" (mecánica Guacamole) y penalti de topo vivo: "Tiro anulado (hoy)". Commit: mole_trap_count 5->4 en data/modifiers/guacamole.tres + hooks suite expectation; RED->GREEN (hooks, objectives, themes).
 - L12 (user, verbatim): El Fantasma "Mantener como está" (T2 confirmación, sin cambio de código). Definido el pool como candidato aleatorio; commit f4082cb (Guacamole) + este log.
+- L13 (user, verbatim): nueva definición del Espejo (S17) + aclarado por pregunta: lado anota propio + espejado. Commit: `mirror_score` bool reemplaza `center_mult` en board_modifier_def.gd (contribute_embed agrega la espejada como add en el breakdown, lookup puro hole_value), beam visual MirrorBeam en board_theme.gd (franja translúcida emisiva sobre la banda media, bordes +0.8), espejo.tres nueva descripción; texto de _is_center_hole actualizado. RED→GREEN en tests/hooks.gd (4 fallos RED); suites themes/objectives/smoke/scene_structure/run_loop/w3_flow verdes.

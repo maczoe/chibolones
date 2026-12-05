@@ -51,7 +51,7 @@ func _run() -> void:
 	await _test_value_shuffle()
 	await _test_decision_timer()
 	await _test_glass_break()
-	await _test_center_mult()
+	await _test_mirror_score()
 	await _test_rule_wiring()
 	await _test_wall_mult_preserved()
 	await _test_on_event_dispatch()
@@ -155,7 +155,7 @@ func _test_modifier_defs() -> void:
 		&"cuerda": {"wall_bounciness": 0.15, "wall_hit_mult": 1.2},
 		&"mojado": {"friction_scale": 0.45},
 		&"borracho": {"value_shuffle": true},
-		&"espejo": {"center_mult": 2.0},
+		&"espejo": {"mirror_score": true},
 		&"ventoso": {"wind_strength": 1.2},
 		&"mochila": {"cover_notch": true},
 		&"fantasma": {"phase_notch": true},
@@ -317,7 +317,10 @@ func _test_glass_break() -> void:
 # --- (g) Espejo center multiplier (S2) -------------------------------------
 
 
-func _test_center_mult() -> void:
+func _test_mirror_score() -> void:
+	# Espejo (new definition): the center column scores its own plain value,
+	# and every side hole scores its own value PLUS the base value of the
+	# hole symmetric across the middle row of the beam.
 	var board := _open_board_with([content.modifier_def(&"espejo")])
 	await physics_frame
 	var center: Dictionary = {}
@@ -339,12 +342,39 @@ func _test_center_mult() -> void:
 	_check(embeds.size() == 1, "the embed should reach the bus")
 	if embeds.size() == 1:
 		_check(
-			int(embeds[0][1]) == base * 2,
-			"espejo should double the %d base, got %d" % [base, embeds[0][1]]
+			int(embeds[0][1]) == base,
+			"espejo center should score its plain %d, got %d" % [base, embeds[0][1]]
+		)
+	_check(
+		not board.hud.label_breakdown.text.contains("Espejo"),
+		"a center embed should not show an Espejo breakdown line, got '%s'"
+			% board.hud.label_breakdown.text
+	)
+	var side: Dictionary = {}
+	for hole in board.holes:
+		if int(hole.row) == int(center.row) and int(hole.col) == 0:
+			side = hole
+			break
+	_check(not side.is_empty(), "the classic board should have a left-side hole")
+	if side.is_empty():
+		board.queue_free()
+		await physics_frame
+		return
+	var mirror_col: int = board.board_def.cols - 1 - int(side.col)
+	var mirror_value: int = board.board_def.hole_value(int(side.row), mirror_col)
+	embeds.clear()
+	var side_base: int = int(side.score)
+	board._embed(_loose_marble(board), side)
+	if embeds.size() == 1:
+		_check(
+			int(embeds[0][1]) == side_base + mirror_value,
+			"espejo side should score %d + its mirrored %d, got %d"
+				% [side_base, mirror_value, embeds[0][1]]
 		)
 	_check(
 		board.hud.label_breakdown.text.contains("Espejo"),
-		"the HUD should show the espejo breakdown, got '%s'" % board.hud.label_breakdown.text
+		"the HUD should show the espejo breakdown for a side embed, got '%s'"
+			% board.hud.label_breakdown.text
 	)
 	board.queue_free()
 	await physics_frame

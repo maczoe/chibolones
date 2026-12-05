@@ -1607,7 +1607,7 @@ func active_modifiers() -> Array[BoardModifierDef]:
 	return board_theme.modifiers if board_theme != null else []
 
 
-## Center column of an odd grid: Espejo pays it double.
+## Center column of an odd grid: ctx flag the Espejo hooks read.
 func _is_center_hole(hole: Dictionary) -> bool:
 	if board_def.cols % 2 == 0:
 		return false

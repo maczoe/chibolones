@@ -41,7 +41,9 @@ var value_shuffle := false
 var cover_notch := false
 var phase_notch := false
 var grid_swing_speed := 0.0
-var center_mult := 1.0
+## Espejo (new definition): side notches pay own + mirrored value, and a
+## light beam marks the middle of the board.
+var mirror_score := false
 var decision_timer_sec := 0.0
 ## Guac-a-mole: traps on a timer. Count of simultaneous moles and seconds
 ## between re-rolls.
@@ -83,7 +85,7 @@ func setup(owner_board: Node3D, defs: Array[BoardModifierDef]) -> void:
 		value_shuffle = value_shuffle or def.value_shuffle
 		cover_notch = cover_notch or def.cover_notch
 		phase_notch = phase_notch or def.phase_notch
-		center_mult *= def.center_mult
+		mirror_score = mirror_score or def.mirror_score
 		mole_trap_count = maxi(mole_trap_count, def.mole_trap_count)
 		if def.mole_trap_interval > 0.0:
 			mole_trap_interval = maxf(mole_trap_interval, def.mole_trap_interval)
@@ -92,6 +94,59 @@ func setup(owner_board: Node3D, defs: Array[BoardModifierDef]) -> void:
 			wall_source = StringName(def.display_name)
 	if mole_trap_count > 0:
 		_start_moles()
+	if mirror_score:
+		_paint_mirror_beam()
+
+
+## Espejo (new definition): a light beam over the middle band of holes,
+## so the player reads at a glance which row is the board's mirror axis.
+## Runtime-built visual (same family as the mole timer node), not a UI
+## scene, so the .tscn structure rules don't apply to it.
+func _paint_mirror_beam() -> void:
+	if board == null or board.board_def == null or board.holes.is_empty():
+		return
+	var def = board.board_def
+	var rows := int(def.rows)
+	var z_of_row := {}
+	var y: float = 0.0
+	var x_min := INF
+	var x_max := -INF
+	for hole in board.holes:
+		var r := int(hole.row)
+		if not z_of_row.has(r):
+			z_of_row[r] = float(hole.pos.z)
+		var x := float(hole.pos.x)
+		x_min = minf(x_min, x)
+		x_max = maxf(x_max, x)
+	if x_min == INF:
+		return
+	var z: float
+	if rows % 2 == 1:
+		z = float(z_of_row.get((rows - 1) / 2, 0.0))
+	else:
+		z = lerpf(
+			float(z_of_row.get(rows / 2 - 1, 0.0)),
+			float(z_of_row.get(rows / 2, 0.0)),
+			0.5
+		)
+	var span := (x_max - x_min) + 0.8
+	var mesh := BoxMesh.new()
+	mesh.size = Vector3(span, 0.03, 0.14)
+	var color: Color = def.light_color
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.albedo_color = Color(color.r, color.g, color.b, 0.4)
+	mat.emission_enabled = true
+	mat.emission = color
+	mat.emission_energy_multiplier = 1.8
+	var beam := MeshInstance3D.new()
+	beam.name = "MirrorBeam"
+	beam.mesh = mesh
+	beam.material_override = mat
+	beam.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	beam.position = Vector3((x_min + x_max) * 0.5, y + 0.02, z)
+	board.add_child(beam)
 
 
 ## Guac-a-mole: trap holes pop up and hide on a timer. A re-roll picks

@@ -36,8 +36,9 @@ extends Resource
 @export var phase_notch: bool = false
 ## Sideways sway of the whole notch grid, in radians per second (0 = off).
 @export var grid_swing_speed: float = 0.0
-## Embed multiplier for the center column (1 = off).
-@export var center_mult: float = 1.0
+## Espejo (new definition): side notches pay their own value plus the base
+## value of their symmetric opposite notch; the center stays plain.
+@export var mirror_score: bool = false
 
 @export_group("Mole rules")
 ## Guac-a-mole: how many holes are traps at any moment (0 = off). The trap
@@ -75,13 +76,26 @@ func interested_in() -> Array[StringName]:
 
 
 ## M2 hook contract, part 2 (scoring pass). Rules that only change physics
-## or the notch layout do not score by themselves; the center column pays
-## its own multiplier here.
+## or the notch layout do not score by themselves. Espejo (new definition):
+## the center column keeps its own plain value, and every side notch adds
+## the base value of the notch mirrored across the middle of the board. The
+## mirrored value is a pure grid lookup (hole_value), so an embedded or
+## trapped opposite notch does not change it.
 func contribute_embed(_base: int, ctx: Dictionary) -> void:
-	if is_equal_approx(center_mult, 1.0):
+	if not mirror_score:
 		return
 	var throw_ctx: Dictionary = ctx.get("throw", {})
-	if not bool(throw_ctx.get("center", false)):
+	if bool(throw_ctx.get("center", false)):
 		return
-	var mults: Dictionary = ctx.get("mults", {})
-	mults[StringName(display_name)] = center_mult
+	var notch: Dictionary = throw_ctx.get("notch", {})
+	var board: Node = ctx.get("board")
+	if board == null or board.board_def == null:
+		return
+	var def: BoardDef = board.board_def
+	var row := int(notch.get("row", 0))
+	var col := int(notch.get("col", 0))
+	var mirror_value: int = def.hole_value(row, def.cols - 1 - col)
+	if mirror_value <= 0:
+		return
+	var adds: Dictionary = ctx.get("adds", {})
+	adds[StringName(display_name)] = mirror_value
