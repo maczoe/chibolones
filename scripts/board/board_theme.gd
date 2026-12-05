@@ -108,7 +108,6 @@ func _paint_mirror_beam() -> void:
 	var def = board.board_def
 	var rows := int(def.rows)
 	var z_of_row := {}
-	var y: float = 0.0
 	var x_min := INF
 	var x_max := -INF
 	for hole in board.holes:
@@ -129,24 +128,52 @@ func _paint_mirror_beam() -> void:
 			float(z_of_row.get(rows / 2, 0.0)),
 			0.5
 		)
+	# A glass filter floating over the middle band: tall enough to read from
+	# the play camera as a 3D sheet, translucent enough to keep the notches
+	# readable underneath. No collider — it must never deflect a marble.
 	var span := (x_max - x_min) + 0.8
-	var mesh := BoxMesh.new()
-	mesh.size = Vector3(span, 0.03, 0.14)
+	var depth := float(def.spacing_z) * 1.3
+	var height := 0.5
+	var y_center := height * 0.5 + 0.02
 	var color: Color = def.light_color
-	var mat := StandardMaterial3D.new()
-	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	mat.albedo_color = Color(color.r, color.g, color.b, 0.4)
-	mat.emission_enabled = true
-	mat.emission = color
-	mat.emission_energy_multiplier = 1.8
-	var beam := MeshInstance3D.new()
-	beam.name = "MirrorBeam"
-	beam.mesh = mesh
-	beam.material_override = mat
-	beam.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	beam.position = Vector3((x_min + x_max) * 0.5, y + 0.02, z)
-	board.add_child(beam)
+	var core := BoxMesh.new()
+	core.size = Vector3(span, height, depth)
+	var core_mat := StandardMaterial3D.new()
+	core_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	core_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	core_mat.albedo_color = Color(color.r, color.g, color.b, 0.16)
+	core_mat.metallic = 0.35
+	core_mat.roughness = 0.08
+	core_mat.emission_enabled = true
+	core_mat.emission = color
+	core_mat.emission_energy_multiplier = 0.5
+	var core_node := MeshInstance3D.new()
+	core_node.name = "MirrorBeam"
+	core_node.mesh = core
+	core_node.material_override = core_mat
+	core_node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	core_node.position = Vector3((x_min + x_max) * 0.5, y_center, z)
+	board.add_child(core_node)
+	# Glass edge: a second, slightly bigger shell gives the sheet its
+	# readable outline without touching the interior tint.
+	var shell := BoxMesh.new()
+	shell.size = core.size + Vector3(0.05, 0.02, 0.05)
+	var shell_mat := StandardMaterial3D.new()
+	shell_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	shell_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	shell_mat.albedo_color = Color(color.r, color.g, color.b, 0.09)
+	shell_mat.metallic = 0.6
+	shell_mat.roughness = 0.05
+	shell_mat.rim_enabled = true
+	shell_mat.rim = 0.9
+	shell_mat.rim_tint = 0.3
+	var shell_node := MeshInstance3D.new()
+	shell_node.name = "MirrorBeamShell"
+	shell_node.mesh = shell
+	shell_node.material_override = shell_mat
+	shell_node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	shell_node.position = core_node.position
+	board.add_child(shell_node)
 
 
 ## Guac-a-mole: trap holes pop up and hide on a timer. A re-roll picks
