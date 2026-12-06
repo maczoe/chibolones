@@ -20,10 +20,15 @@ extends Resource
 ## falls back to row_scores[row]. The classic 10/20/30/50 board leaves
 ## this empty; a themed matrix paints e.g. a single 30 trap-column.
 @export var hole_values: Array[int] = []
-## Trap holes, row-major, same indexing as hole_values. A marble landing
-## in a trap sinks with no score and the throw is voided (tiro anulado);
-## the shot budget is untouched.
+## Trap holes, row-major, same indexing as hole_values. A marble landing in
+## a trap sinks with no score and the throw is voided (tiro anulado); the
+## shot budget is untouched.
 @export var trap_holes: Array[bool] = []
+
+## Glow holes, row-major, same indexing as hole_values. Not a rule — pure
+## identity: the marked holes get an extra soft glow at layout time (W4
+## Orion: the three belt stars).
+@export var glow_holes: Array[bool] = []
 
 @export_group("Board geometry")
 @export var width: float = 3.9
@@ -168,6 +173,7 @@ const BACKDROP_SHADERS := {
 	&"waves": "res://scripts/board/shaders/backdrop.gdshader",
 	&"spiral": "res://scripts/board/shaders/backdrop_spiral.gdshader",
 	&"rays": "res://scripts/board/shaders/backdrop_rays.gdshader",
+	&"stars": "res://scripts/board/shaders/backdrop_stars.gdshader",
 }
 
 
@@ -194,8 +200,19 @@ func hole_value(row: int, col: int) -> int:
 
 ## True when the hole at this grid position is a trap (D12 loss hole).
 func is_trap_hole(row: int, col: int) -> bool:
+	return bool_indexed(trap_holes, row, col)
+
+
+## True when the hole at this grid position carries the identity glow
+## (W4 Orion: the belt stars; layout paints a soft halo behind it).
+func is_glow_hole(row: int, col: int) -> bool:
+	return bool_indexed(glow_holes, row, col)
+
+
+## The row-major bool lookup both trap and glow marks share.
+func bool_indexed(marks: Array[bool], row: int, col: int) -> bool:
 	var idx := row * cols + col
-	return idx >= 0 and idx < trap_holes.size() and trap_holes[idx]
+	return idx >= 0 and idx < marks.size() and marks[idx]
 
 
 func launch_z() -> float:

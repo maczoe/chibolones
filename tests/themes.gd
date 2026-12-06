@@ -28,7 +28,7 @@ const EXPECTED_MODIFIERS := {
 	19: [&"fantasma"],
 	20: [&"trapecio", &"cronometrado"],
 }
-const BACKDROP_STYLES := [&"waves", &"spiral", &"rays"]
+const BACKDROP_STYLES := [&"waves", &"spiral", &"rays", &"stars"]
 
 var game
 var content
@@ -87,8 +87,8 @@ func _check(condition: bool, label: String) -> void:
 
 func _test_board_defs() -> void:
 	_check(
-		content.board_count() == 27,
-		"ContentDB should index 27 boards, got %d" % content.board_count()
+		content.board_count() == 28,
+		"ContentDB should index 28 boards, got %d" % content.board_count()
 	)
 	var names := {}
 	var paths := {}
@@ -142,20 +142,38 @@ func _test_board_defs() -> void:
 				% [def.theme_name, def.ambient_energy]
 			)
 		)
-		_check(
-			def.backdrop_scale >= 8.0 and def.backdrop_scale <= 16.0,
-			(
-				"board '%s' backdrop_scale should stay in 8..16, got %s"
-				% [def.theme_name, def.backdrop_scale]
+		# The night sky is the one static style (W4 Orion): speed 0 on purpose,
+		# and its star grid wants a finer scale than the animated backdrops.
+		if def.backdrop_style == &"stars":
+			_check(
+				def.backdrop_scale >= 4.0,
+				(
+					"board '%s' stars backdrop_scale should stay in 4..16, got %s"
+					% [def.theme_name, def.backdrop_scale]
+				)
 			)
-		)
-		_check(
-			def.backdrop_speed >= 0.4 and def.backdrop_speed <= 1.0,
-			(
-				"board '%s' backdrop_speed should stay in 0.4..1.0, got %s"
-				% [def.theme_name, def.backdrop_speed]
+			_check(
+				is_equal_approx(def.backdrop_speed, 0.0),
+				(
+					"board '%s' night sky must not animate, speed is %s"
+					% [def.theme_name, def.backdrop_speed]
+				)
 			)
-		)
+		else:
+			_check(
+				def.backdrop_scale >= 8.0 and def.backdrop_scale <= 16.0,
+				(
+					"board '%s' backdrop_scale should stay in 8..16, got %s"
+					% [def.theme_name, def.backdrop_scale]
+				)
+			)
+			_check(
+				def.backdrop_speed >= 0.4 and def.backdrop_speed <= 1.0,
+				(
+					"board '%s' backdrop_speed should stay in 0.4..1.0, got %s"
+					% [def.theme_name, def.backdrop_speed]
+				)
+			)
 		# Accessibility: the painted score numbers must read against the play
 		# surface (luminance difference), whatever the palette.
 		_check(

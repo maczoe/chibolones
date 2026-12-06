@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <!-- Orion's belt: three stars on a slight diagonal, night colors -->
+  <circle cx="18" cy="44" r="2.6" fill="#cfe8ff"/>
+  <circle cx="31" cy="33" r="3.2" fill="#ffffff"/>
+  <circle cx="44" cy="22" r="2.6" fill="#cfe8ff"/>
+  <!-- soft halos -->
+  <circle cx="18" cy="44" r="4.6" fill="none" stroke="#7fa8d9" stroke-opacity="0.4" stroke-width="1.2"/>
+  <circle cx="31" cy="33" r="5.4" fill="none" stroke="#9fc4ff" stroke-opacity="0.5" stroke-width="1.4"/>
+  <circle cx="44" cy="22" r="4.6" fill="none" stroke="#7fa8d9" stroke-opacity="0.4" stroke-width="1.2"/>
+  <!-- faint background specks, still belt-dark -->
+  <circle cx="12" cy="20" r="1" fill="#8fb0dd"/>
+  <circle cx="52" cy="48" r="1" fill="#8fb0dd"/>
+  <circle cx="47" cy="55" r="0.8" fill="#6d8fc7"/>
+  <circle cx="10" cy="55" r="0.8" fill="#6d8fc7"/>
+</svg>

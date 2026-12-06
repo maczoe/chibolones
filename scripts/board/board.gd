@@ -1981,6 +1981,7 @@ func _place_hole(pos: Vector3, score: int, index: int, trap := false) -> void:
 	var disc: MeshInstance3D = unit.get_node(^"%Disc")
 	var ring: MeshInstance3D = unit.get_node(^"%Ring")
 	var label: Label3D = unit.get_node(^"%Label")
+	var glow: MeshInstance3D = null
 	# A notch is carved at marble size: the disc and its rim follow the base
 	# marble's radius, so a bigger marble def widens the carve.
 	var notch_radius := marble_def.radius + 0.015
@@ -1998,6 +1999,27 @@ func _place_hole(pos: Vector3, score: int, index: int, trap := false) -> void:
 	ring_mat.emission = Color(1.0, 0.2, 0.25) if trap else board_def.notch_glow_color
 	ring_mat.emission_energy_multiplier = 2.0
 	ring.material_override = ring_mat
+	# Belt stars (W4 Orion): identity glow holes get a soft additive halo
+	# quad behind the notch and a hotter ring. Data-not-a-rule: is_glow_hole.
+	var row := index / board_def.cols
+	var col := index % board_def.cols
+	if board_def.is_glow_hole(row, col):
+		ring_mat.emission_energy_multiplier = 3.4
+		var halo := MeshInstance3D.new()
+		halo.name = "BeltGlow"
+		var quad := QuadMesh.new()
+		quad.size = Vector2(0.55, 0.55)
+		halo.mesh = quad
+		var halo_mat := StandardMaterial3D.new()
+		halo_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		halo_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		halo_mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+		halo_mat.albedo_color = Color(board_def.notch_glow_color.r, board_def.notch_glow_color.g, board_def.notch_glow_color.b, 0.35)
+		halo.material_override = halo_mat
+		halo.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		halo.position = Vector3(0.0, 0.02, 0.0)
+		unit.add_child(halo)
+		glow = halo
 	# A trap hole (D12) is painted as a red X: the number would lie, the throw
 	# it swallows is worth nothing.
 	label.text = "X" if trap else str(score)
@@ -2022,6 +2044,7 @@ func _place_hole(pos: Vector3, score: int, index: int, trap := false) -> void:
 				"disc": disc,
 				"ring": ring,
 				"label": label,
+				"glow": glow,
 			}
 		)
 	)
