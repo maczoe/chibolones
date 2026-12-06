@@ -39,6 +39,7 @@ func _run() -> void:
 	await _test_board_opens_with_empty_bag_and_ends()
 	await _test_throw_with_empty_bag_ends_the_round()
 	await _test_extra_throw_refused_without_marbles()
+	await _test_last_marble_embed_closes_the_volley()
 	_finish()
 
 
@@ -114,7 +115,63 @@ func _test_throw_with_empty_bag_ends_the_round() -> void:
 	await physics_frame
 
 
-# --- (c) An extra throw is worthless without a marble ----------------------
+# --- (c) The last embed closes the volley even when the fireworks defer it --
+
+
+func _test_last_marble_embed_closes_the_volley() -> void:
+	# Every board plays the fireworks show, and the show defers the score (and
+	# the throw spend) past the flight scan. The scan's own tail then never
+	# runs for that throw: without the shared closure the board stayed in
+	# FLIGHT forever after the last marble — the boss softlock (2026-12-07).
+	game.enter_menu()
+	game.start_run()
+	_check(game.phase == game.Phase.BOARD, "the volley test needs a live run board")
+	if failed:
+		return
+	var board := _open_board()
+	await physics_frame
+	await physics_frame
+	_check(board._inventory_mode(), "the volley test board should be in inventory mode")
+	# One marble left in the bag: the next embed spends it and ends the round.
+	game.ammo.clear()
+	game.ammo.append(content.marble_def("common"))
+	game.inventory.clear()
+	game.inventory.append(content.marble_def("common"))
+	board.shots_total = 1
+	board.shots_left = 1
+	var hole: Dictionary = board.holes[0]
+	for h in board.holes:
+		if not h.occupied and not h.trap:
+			hole = h
+			break
+	var marble: RigidBody3D = RigidBody3D.new()
+	var shape := CollisionShape3D.new()
+	shape.shape = SphereShape3D.new()
+	marble.add_child(shape)
+	marble.freeze = true
+	board.board.add_child(marble)
+	board.launched_def = content.marble_def("common")
+	board.state = board.ThrowState.FLIGHT
+	board._force_score_defer = true
+	board._embed(marble, hole)
+	# The show plays: the score lands at the detonation, then the volley closes.
+	var waited := 0
+	while board.state == board.ThrowState.FLIGHT and waited < 900:
+		await physics_frame
+		waited += 1
+	_check(
+		board.state != board.ThrowState.FLIGHT,
+		"the last embed must close the volley, state stuck at %d" % board.state
+	)
+	_check(
+		board.state == board.ThrowState.ROUND_OVER or board.board_result_sent,
+		"with the bag empty the round must end, state is %d" % board.state
+	)
+	board.queue_free()
+	await physics_frame
+
+
+# --- (d) An extra throw is worthless without a marble ----------------------
 
 
 func _test_extra_throw_refused_without_marbles() -> void:

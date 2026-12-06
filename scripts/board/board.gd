@@ -1060,28 +1060,42 @@ func _update_flight(delta: float) -> void:
 			active_marbles.clear()
 			EventBus.throw_ended.emit(&"timed_out")
 			_consume_throw()
-		if shots_left > 0 and not _out_of_ammo():
-			# The board already reported its result: the volley is over for good.
-			# Without this the tail handed the turn back to the player, so a won
-			# board kept taking throws (playtest 2026-11-21: score 60 -> 130).
-			if board_result_sent:
-				state = ThrowState.ROUND_OVER
-				return
-			state = ThrowState.AIM
-			launch_marker.visible = true
-			_reset_step_timer()
-			# New turn: the arrows come back pointing where the next throw
-			# will drift (the stored side flipped at launch).
-			_show_wind_indicator(false)
-			if pending_result != "":
-				# Resolution messages would otherwise be overwritten by the
-				# next-throw prompt in the same frame, so flash them here.
-				hud.flash(pending_result)
-				pending_result = ""
-			else:
-				hud.flash("Tiro %d de %d" % [shots_total - shots_left + 1, shots_total])
+		_after_volley()
+
+
+## The volley is over: hand the turn back or close the round. One function
+## because two paths reach it — the flight scan and a deferred firework embed
+## (whose score lands after the scan finished, so the scan's own tail cannot
+## run for it: that omission left the board frozen in FLIGHT after the last
+## marble, the boss softlock reported on 2026-12-07).
+func _after_volley() -> void:
+	# A fireworks show still owns this throw: its deferred apply will close the
+	# volley once the explosion lands. Closing it now handed the turn back with
+	# the throw unspent, and the last marble left the round open (softlock).
+	if fx_lock:
+		return
+	if shots_left > 0 and not _out_of_ammo():
+		# The board already reported its result: the volley is over for good.
+		# Without this the tail handed the turn back to the player, so a won
+		# board kept taking throws (playtest 2026-11-21: score 60 -> 130).
+		if board_result_sent:
+			state = ThrowState.ROUND_OVER
+			return
+		state = ThrowState.AIM
+		launch_marker.visible = true
+		_reset_step_timer()
+		# New turn: the arrows come back pointing where the next throw will
+		# drift (the stored side flipped at launch).
+		_show_wind_indicator(false)
+		if pending_result != "":
+			# Resolution messages would otherwise be overwritten by the
+			# next-throw prompt in the same frame, so flash them here.
+			hud.flash(pending_result)
+			pending_result = ""
 		else:
-			_round_over()
+			hud.flash("Tiro %d de %d" % [shots_total - shots_left + 1, shots_total])
+		return
+	_round_over()
 
 
 func _discard_marble(marble: RigidBody3D) -> void:
@@ -1324,6 +1338,10 @@ func _apply_embed_score(hole: Dictionary, boosted: int) -> void:
 	EventBus.embed.emit(hole.index, boosted)
 	_consume_throw()
 	EventBus.throw_ended.emit(&"embedded")
+	# The fireworks deferred this apply past the flight scan, so the volley
+	# still needs its closure here (turn back, or the round over).
+	if not _in_marble_scan:
+		_after_volley()
 	# The read trails the detonation: scale + hue pop on the PUNTOS label
 	# exactly when the show's phase 2 fires the score in.
 	hud.score_pop()
