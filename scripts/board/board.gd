@@ -637,11 +637,24 @@ func _apply_camera() -> void:
 # --- Shooting ----------------------------------------------------------------
 
 
+## True when a run board has an empty bag: the throw budget may still read a
+## shot left (a glass marble broke, a chest took the last one), and the board
+## must end instead of waiting for a marble that does not exist.
+func _out_of_ammo() -> bool:
+	return _inventory_mode() and Game.ammo.is_empty()
+
+
 ## Throw flow steps as plain methods: the input handler and the Cronometrado
 ## auto-advance both drive them, so a forced step is never a second code
 ## path with its own rules.
 func _begin_tilt() -> void:
 	if shots_left <= 0:
+		return
+	# A shot budget that outlives the bag must never hand the turn back: with
+	# no marble to launch the board sat in AIM forever (reported: marbles gone,
+	# run never ended, 2026-12-06).
+	if _out_of_ammo():
+		_round_over()
 		return
 	state = ThrowState.TILT
 	shot_tilt = 0.0
@@ -1523,6 +1536,11 @@ func use_consumable(index: int) -> bool:
 func _apply_consumable(prize: PrizeDef) -> bool:
 	match prize.effect:
 		&"instant_extra_throw":
+			# A phantom throw would be wasted: without a marble in the bag the
+			# extra shot cannot be played, so the item stays on the shelf.
+			if _out_of_ammo():
+				hud.flash("Sin canicas: %s no se puede usar" % prize.display_name)
+				return false
 			var extra := int(prize.params.get("throws", 1))
 			shots_total += extra
 			shots_left += extra

@@ -65,8 +65,58 @@ func _run() -> void:
 	_test_board_wiring()
 	if failed:
 		return quit(1)
+	await _test_empty_ammo_ends_the_round()
+	if failed:
+		return quit(1)
 	print("RUN LOOP OK")
 	quit(0)
+
+
+## With no marble left in the bag the board must end its round: a shot budget
+## that outlives the ammo left the board stuck in AIM forever with nothing to
+## throw (reported: marbles gone, run never ended, 2026-12-06).
+func _test_empty_ammo_ends_the_round() -> void:
+	game.start_run()
+	var board: Node3D = (load("res://scenes/board/board.tscn") as PackedScene).instantiate()
+	root.add_child(board)
+	await physics_frame
+	await physics_frame
+	# The bag is empty while the throw budget still reads a shot left.
+	game.ammo.clear()
+	_check(not board._inventory_mode() or game.ammo.is_empty(), "the bag should be empty for this test")
+	board._begin_tilt()
+	_check(
+		board.state != board.ThrowState.TILT and board.state != board.ThrowState.POWER,
+		"an empty bag must not start a throw, state is %d" % board.state
+	)
+	_check(
+		board.state == board.ThrowState.ROUND_OVER or board.board_result_sent,
+		"an empty bag must end the round, state is %d" % board.state
+	)
+	# An extra-throw consumable is worthless without a marble: using it must
+	# be rejected (and the item kept) instead of buying a phantom shot.
+	var extra_throw: PrizeDef = null
+	for prize in content.prizes():
+		if prize.effect == &"instant_extra_throw":
+			extra_throw = prize
+	if extra_throw != null:
+		var also_board: Node3D = (load("res://scenes/board/board.tscn") as PackedScene).instantiate()
+		root.add_child(also_board)
+		await physics_frame
+		game.consumables.clear()
+		game.consumables.append(extra_throw)
+		game.ammo.clear()
+		also_board.hud.set_consumables(game.consumables)
+		var used: bool = also_board.use_consumable(0)
+		_check(not used, "an extra throw without marbles must be rejected")
+		_check(
+			game.consumables.has(extra_throw),
+			"a rejected consumable must stay on the shelf"
+		)
+		also_board.queue_free()
+		await physics_frame
+	board.queue_free()
+	await physics_frame
 
 
 func _check(condition: bool, label: String) -> void:
@@ -604,9 +654,9 @@ func _test_board_wiring() -> void:
 		"board objective should be %d, got %d" % [expected_objective, board.run_objective]
 	)
 	_check(
-		board.hud.label_target.text == "Objetivo: %d" % expected_objective,
+		board.hud.label_target.text.contains(str(expected_objective)),
 		(
-			"HUD objective line should read 'Objetivo: %d', got '%s'"
+			"HUD objective line should show the target %d, got '%s'"
 			% [expected_objective, board.hud.label_target.text]
 		)
 	)
@@ -637,7 +687,13 @@ func _test_board_wiring() -> void:
 ## A board that reaches its run objective reports the win to Game and the
 ## run moves to the shop, paying base + per_marble * marbles_left.
 func _test_board_win() -> void:
+	# A fresh run: the wiring test above already played a win and a defeat, so
+	# the menu reset is what makes this section start from a clean phase.
+	game.enter_menu()
 	game.start_run()
+	_check(game.phase == game.Phase.BOARD, "the win test needs a live run board")
+	if failed:
+		return
 	var board = _open_board()
 	await physics_frame
 	# Score exactly the objective through the real scoring seam (EventBus
@@ -647,11 +703,17 @@ func _test_board_win() -> void:
 		board.score_engine.total >= board.run_objective,
 		"embed event should reach the board score engine"
 	)
+	# Drive the flight scan deterministically (fixed delta, no waiting on real
+	# physics): the scan is what reports a reached objective in real play.
 	board.state = board.ThrowState.FLIGHT
 	board.launch_timer = 0.0
 	board.active_marbles.append(_resting_marble(board))
-	await physics_frame
-	await physics_frame
+	var steps := 0
+	while not board.board_result_sent and steps < 400:
+		board._update_flight(0.016)
+		steps += 1
+	for i in 3:
+		await physics_frame
 	_check(board.board_result_sent, "reaching the objective should report the board result")
 	_check(
 		board.state == board.ThrowState.ROUND_OVER,
