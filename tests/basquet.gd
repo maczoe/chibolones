@@ -124,6 +124,40 @@ func _test_built_structure() -> void:
 			board.get_node_or_null("CanastaPlatform") != null,
 			"the board should build its basket platform"
 		)
+		_check(
+			board.get_node_or_null("CanastaBackboard") != null,
+			"the board should build the backboard so hard throws stay in"
+		)
+		# The hole must rest ON the platform's top face, not float in the air:
+		# the platform's top y equals the hole's y.
+		var platform: Node3D = board.get_node_or_null("CanastaPlatform")
+		var platform_shape: CollisionShape3D = platform.get_child(0) as CollisionShape3D
+		var platform_top: float = (
+			platform.position.y
+			+ (platform_shape.shape as BoxShape3D).size.y * 0.5
+		)
+		_check(
+			absf(float(elevated.pos.y) - platform_top) < 0.01,
+			"the basket should sit on the platform top (%.3f vs %.3f)"
+				% [float(elevated.pos.y), platform_top]
+		)
+		# The ramp must meet the deck with no step: its top face at the front
+		# end is at or below deck level (a lip would stop the marble dead).
+		var ramp: Node3D = board.get_node_or_null("RampBody")
+		var ramp_shape: CollisionShape3D = ramp.get_child(0) as CollisionShape3D
+		var ramp_size: Vector3 = (ramp_shape.shape as BoxShape3D).size
+		var half_len: float = ramp_size.z * 0.5
+		# Front end is board-local -Z (the player side is lower): the ramp's
+		# top face there must sit at deck level, not one step above it.
+		var front_top: float = (
+			ramp.position.y
+			- half_len * sin(deg_to_rad(-ramp.rotation_degrees.x))
+			+ (ramp_size.y * 0.5) * cos(deg_to_rad(ramp.rotation_degrees.x))
+		)
+		_check(
+			front_top <= 0.02,
+			"the ramp should start at deck level with no lip, front top is %.3f" % front_top
+		)
 	board.queue_free()
 	await physics_frame
 

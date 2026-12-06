@@ -2213,32 +2213,46 @@ func _deck_art_material(art: Texture2D, render_priority: int) -> StandardMateria
 ##   tilting perpendicular to the deck (a V) a missed marble slides off
 ##   either side back into the side channels and can still score.
 ## - The canasta hole rides the ridge near the back wall, 200 base.
-const RAMP_Z_MIN := -0.9
-const RAMP_Z_MAX := 2.75
-const RAMP_RISE := 0.5
+const RAMP_START_Z := -0.9
+const RAMP_END_Z := 2.9
+## The ramp plane: starts a hair under the deck (no lip for the marble to
+## hit) and climbs to the platform's top face at the back.
+const RAMP_BASE_Y := -0.06
+const RAMP_TOP_Y := 0.5
 const RAMP_HALF_WIDTH := 1.15
-const PLATFORM_Z_MAX := 3.75
-const PLATFORM_HALF_WIDTH := 1.65
-## Slope of each platform half about the ridge, in degrees.
-const PLATFORM_SLOPE_DEG := 11.0
+const PLATFORM_BACK_Z := 3.9
+const PLATFORM_HALF_WIDTH := 1.7
+const RAMP_THICKNESS := 0.25
+## The basket hole rides the platform's top face, just inside the backboard.
+const CANASTA_Z := 3.5
+## Height of the extra backboard, measured up from the platform top.
+const BACKBOARD_HEIGHT := 1.15
 
 
 func _build_basquet() -> void:
-	var run := RAMP_Z_MAX - RAMP_Z_MIN
-	var ramp_len := sqrt(run * run + RAMP_RISE * RAMP_RISE)
-	var pitch := rad_to_deg(atan(RAMP_RISE / run))
+	# 1) The ramp: a solid wedge whose TOP FACE is the ramp plane. Buried at
+	#    the front (below deck level) so the marble meets no step, and its back
+	#    end tucks under the platform.
+	var run: float = RAMP_END_Z - RAMP_START_Z
+	var rise: float = RAMP_TOP_Y - RAMP_BASE_Y
+	var pitch: float = atan(rise / run)
+	var ramp_len: float = sqrt(run * run + rise * rise)
+	var top_center_y: float = (RAMP_BASE_Y + RAMP_TOP_Y) * 0.5
+	var mid_z: float = (RAMP_START_Z + RAMP_END_Z) * 0.5
 	var ramp := StaticBody3D.new()
 	ramp.name = "RampBody"
 	var ramp_shape := CollisionShape3D.new()
 	var ramp_box := BoxShape3D.new()
-	ramp_box.size = Vector3(RAMP_HALF_WIDTH * 2.0, 0.12, ramp_len)
+	ramp_box.size = Vector3(RAMP_HALF_WIDTH * 2.0, RAMP_THICKNESS, ramp_len)
 	ramp_shape.shape = ramp_box
+	# The box's own up axis leans back by -pitch, so its top face is the ramp
+	# plane: place the box so that face's center lands on the plane's midpoint.
+	ramp.rotation_degrees.x = -rad_to_deg(pitch)
 	ramp.position = Vector3(
 		0.0,
-		RAMP_RISE * 0.5 - 0.06,
-		(RAMP_Z_MIN + RAMP_Z_MAX) * 0.5
+		top_center_y - (RAMP_THICKNESS * 0.5) * cos(pitch),
+		mid_z + (RAMP_THICKNESS * 0.5) * sin(pitch)
 	)
-	ramp.rotation_degrees.x = -pitch
 	ramp.add_child(ramp_shape)
 	var ramp_mesh := MeshInstance3D.new()
 	var ramp_visual := BoxMesh.new()
@@ -2247,45 +2261,43 @@ func _build_basquet() -> void:
 	ramp_mesh.material_override = _paint_material(board_def.frame_color)
 	ramp.add_child(ramp_mesh)
 	add_child(ramp)
-	# The platform halves: ridge under the canasta at deck-local 0.5.
-	var ridge_y := RAMP_RISE + 0.02
-	var half_run: float = PLATFORM_HALF_WIDTH
-	var half_drop: float = half_run * tan(deg_to_rad(PLATFORM_SLOPE_DEG))
-	var half_len := sqrt(half_run * half_run + half_drop * half_drop)
-	var z_center := (RAMP_Z_MAX + PLATFORM_Z_MAX) * 0.5
-	var platform_length: float = PLATFORM_Z_MAX - RAMP_Z_MAX
-	for side in [-1.0, 1.0]:
-		var half := StaticBody3D.new()
-		half.name = "CanastaPlatform"
-		var half_shape := CollisionShape3D.new()
-		var half_box := BoxShape3D.new()
-		half_box.size = Vector3(half_len, 0.12, platform_length)
-		half_shape.shape = half_box
-		half.position = Vector3(
-			side * half_run * 0.5,
-			ridge_y - half_drop * 0.5 + 0.06,
-			z_center
-		)
-		# The perpendicular tilt: roll about the deck Z axis (ball goes to
-		# the lower outboard edge, i.e. away from the ridge).
-		half.rotation_degrees.z = -side * PLATFORM_SLOPE_DEG
-		half.add_child(half_shape)
-		var half_mesh := MeshInstance3D.new()
-		var half_visual := BoxMesh.new()
-		half_visual.size = half_box.size
-		half_mesh.mesh = half_visual
-		half_mesh.material_override = _paint_material(board_def.board_color)
-		half.add_child(half_mesh)
-		add_child(half)
-	# The basket hole rides the ridge near the back wall: an elevated notch
-	# appended to the grid holes (is_glow_hole style layout via _place_hole).
-	_place_hole(
-		Vector3(0.0, ridge_y, PLATFORM_Z_MAX - 0.55),
-		board_def.canasta_score,
-		board_def.rows * board_def.cols
-	)
-	# A ring of net poster paint around the basket ring so the canasta reads
-	# as a goal (the notch rim is the hoop).
+	# 2) The platform: one solid block from the ramp's end to the back, its
+	#    flat top face at RAMP_TOP_Y. The basket hole sits ON that face.
+	var platform := StaticBody3D.new()
+	platform.name = "CanastaPlatform"
+	var platform_shape := CollisionShape3D.new()
+	var platform_length: float = PLATFORM_BACK_Z - RAMP_END_Z
+	var platform_box := BoxShape3D.new()
+	platform_box.size = Vector3(PLATFORM_HALF_WIDTH * 2.0, RAMP_TOP_Y + 0.3, platform_length)
+	platform_shape.shape = platform_box
+	platform.add_child(platform_shape)
+	var platform_mesh := MeshInstance3D.new()
+	var platform_visual := BoxMesh.new()
+	platform_visual.size = platform_box.size
+	platform_mesh.mesh = platform_visual
+	platform_mesh.material_override = _paint_material(board_def.board_color)
+	platform.add_child(platform_mesh)
+	platform.position = Vector3(0.0, RAMP_TOP_Y - (RAMP_TOP_Y + 0.3) * 0.5, RAMP_END_Z + platform_length * 0.5)
+	add_child(platform)
+	# 3) The backboard: a tall wall at the very back so a hard throw cannot
+	#    fly over the platform and out of the board (user request).
+	var board_wall := StaticBody3D.new()
+	board_wall.name = "CanastaBackboard"
+	var wall_shape := CollisionShape3D.new()
+	var wall_box := BoxShape3D.new()
+	wall_box.size = Vector3(PLATFORM_HALF_WIDTH * 2.0 + 0.3, BACKBOARD_HEIGHT, 0.14)
+	wall_shape.shape = wall_box
+	board_wall.add_child(wall_shape)
+	var wall_mesh := MeshInstance3D.new()
+	var wall_visual := BoxMesh.new()
+	wall_visual.size = wall_box.size
+	wall_mesh.mesh = wall_visual
+	wall_mesh.material_override = _paint_material(board_def.frame_color)
+	board_wall.add_child(wall_mesh)
+	board_wall.position = Vector3(0.0, RAMP_TOP_Y + BACKBOARD_HEIGHT * 0.5, PLATFORM_BACK_Z)
+	add_child(board_wall)
+	# 4) The basket: a notch on the platform's top face, worth its 200 base.
+	_place_hole(Vector3(0.0, RAMP_TOP_Y, CANASTA_Z), board_def.canasta_score, board_def.rows * board_def.cols)
 
 
 func _add_fair_bulbs() -> void:
