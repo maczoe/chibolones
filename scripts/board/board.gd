@@ -2213,40 +2213,44 @@ func _deck_art_material(art: Texture2D, render_priority: int) -> StandardMateria
 ##   tilting perpendicular to the deck (a V) a missed marble slides off
 ##   either side back into the side channels and can still score.
 ## - The canasta hole rides the ridge near the back wall, 200 base.
-const RAMP_START_Z := -0.9
+## Basquetbol de Feria (W4/T2). Every structure lives in the board's TILTED
+## play space (`board` = PlaySurface, the same space the notches live in), so
+## the deck's pitch is their base plane and a hole placed on the platform sits
+## ON the platform instead of floating over it.
+## The ramp meets the deck AT DECK LEVEL at its front edge (a steeper kicker
+## than before, no step for the marble to hit) and a short apron continues
+## below the deck so no seam is exposed.
+const RAMP_START_Z := 0.35
 const RAMP_END_Z := 2.9
-## The ramp plane: starts a hair under the deck (no lip for the marble to
-## hit) and climbs to the platform's top face at the back.
-const RAMP_BASE_Y := -0.06
 const RAMP_TOP_Y := 0.5
+const RAMP_APRON := 0.5
 const RAMP_HALF_WIDTH := 1.15
 const PLATFORM_BACK_Z := 3.9
 const PLATFORM_HALF_WIDTH := 1.7
 const RAMP_THICKNESS := 0.25
-## The basket hole rides the platform's top face, just inside the backboard.
 const CANASTA_Z := 3.5
-## Height of the extra backboard, measured up from the platform top.
 const BACKBOARD_HEIGHT := 1.15
 
 
 func _build_basquet() -> void:
-	# 1) The ramp: a solid wedge whose TOP FACE is the ramp plane. Buried at
-	#    the front (below deck level) so the marble meets no step, and its back
-	#    end tucks under the platform.
-	var run: float = RAMP_END_Z - RAMP_START_Z
-	var rise: float = RAMP_TOP_Y - RAMP_BASE_Y
-	var pitch: float = atan(rise / run)
+	# 1) The ramp: a solid wedge whose TOP FACE is the ramp plane.
+	var slope: float = RAMP_TOP_Y / (RAMP_END_Z - RAMP_START_Z)
+	var z_front: float = RAMP_START_Z - RAMP_APRON
+	var y_front: float = -slope * RAMP_APRON
+	var run: float = RAMP_END_Z - z_front
+	var rise: float = RAMP_TOP_Y - y_front
+	var pitch: float = atan(slope)
 	var ramp_len: float = sqrt(run * run + rise * rise)
-	var top_center_y: float = (RAMP_BASE_Y + RAMP_TOP_Y) * 0.5
-	var mid_z: float = (RAMP_START_Z + RAMP_END_Z) * 0.5
+	var top_center_y: float = (y_front + RAMP_TOP_Y) * 0.5
+	var mid_z: float = (z_front + RAMP_END_Z) * 0.5
 	var ramp := StaticBody3D.new()
 	ramp.name = "RampBody"
 	var ramp_shape := CollisionShape3D.new()
 	var ramp_box := BoxShape3D.new()
 	ramp_box.size = Vector3(RAMP_HALF_WIDTH * 2.0, RAMP_THICKNESS, ramp_len)
 	ramp_shape.shape = ramp_box
-	# The box's own up axis leans back by -pitch, so its top face is the ramp
-	# plane: place the box so that face's center lands on the plane's midpoint.
+	# The box leans back by -pitch, so its top face IS the plane: place it so
+	# that face's center lands on the plane's midpoint.
 	ramp.rotation_degrees.x = -rad_to_deg(pitch)
 	ramp.position = Vector3(
 		0.0,
@@ -2260,9 +2264,9 @@ func _build_basquet() -> void:
 	ramp_mesh.mesh = ramp_visual
 	ramp_mesh.material_override = _paint_material(board_def.frame_color)
 	ramp.add_child(ramp_mesh)
-	add_child(ramp)
-	# 2) The platform: one solid block from the ramp's end to the back, its
-	#    flat top face at RAMP_TOP_Y. The basket hole sits ON that face.
+	board.add_child(ramp)
+	# 2) The platform: one solid block, its flat top face at RAMP_TOP_Y. The
+	# basket hole rests ON that face.
 	var platform := StaticBody3D.new()
 	platform.name = "CanastaPlatform"
 	var platform_shape := CollisionShape3D.new()
@@ -2277,10 +2281,14 @@ func _build_basquet() -> void:
 	platform_mesh.mesh = platform_visual
 	platform_mesh.material_override = _paint_material(board_def.board_color)
 	platform.add_child(platform_mesh)
-	platform.position = Vector3(0.0, RAMP_TOP_Y - (RAMP_TOP_Y + 0.3) * 0.5, RAMP_END_Z + platform_length * 0.5)
-	add_child(platform)
+	platform.position = Vector3(
+		0.0,
+		RAMP_TOP_Y - (RAMP_TOP_Y + 0.3) * 0.5,
+		RAMP_END_Z + platform_length * 0.5
+	)
+	board.add_child(platform)
 	# 3) The backboard: a tall wall at the very back so a hard throw cannot
-	#    fly over the platform and out of the board (user request).
+	# fly over the platform and out of the board.
 	var board_wall := StaticBody3D.new()
 	board_wall.name = "CanastaBackboard"
 	var wall_shape := CollisionShape3D.new()
@@ -2295,7 +2303,7 @@ func _build_basquet() -> void:
 	wall_mesh.material_override = _paint_material(board_def.frame_color)
 	board_wall.add_child(wall_mesh)
 	board_wall.position = Vector3(0.0, RAMP_TOP_Y + BACKBOARD_HEIGHT * 0.5, PLATFORM_BACK_Z)
-	add_child(board_wall)
+	board.add_child(board_wall)
 	# 4) The basket: a notch on the platform's top face, worth its 200 base.
 	_place_hole(Vector3(0.0, RAMP_TOP_Y, CANASTA_Z), board_def.canasta_score, board_def.rows * board_def.cols)
 

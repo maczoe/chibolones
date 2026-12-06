@@ -117,20 +117,20 @@ func _test_built_structure() -> void:
 			"the basket hole should score 200, got %d" % int(elevated.score)
 		)
 		_check(
-			board.get_node_or_null("RampBody") != null,
+			board.board.get_node_or_null("RampBody") != null,
 			"the board should build its ramp body"
 		)
 		_check(
-			board.get_node_or_null("CanastaPlatform") != null,
+			board.board.get_node_or_null("CanastaPlatform") != null,
 			"the board should build its basket platform"
 		)
 		_check(
-			board.get_node_or_null("CanastaBackboard") != null,
+			board.board.get_node_or_null("CanastaBackboard") != null,
 			"the board should build the backboard so hard throws stay in"
 		)
 		# The hole must rest ON the platform's top face, not float in the air:
 		# the platform's top y equals the hole's y.
-		var platform: Node3D = board.get_node_or_null("CanastaPlatform")
+		var platform: Node3D = board.board.get_node_or_null("CanastaPlatform")
 		var platform_shape: CollisionShape3D = platform.get_child(0) as CollisionShape3D
 		var platform_top: float = (
 			platform.position.y
@@ -143,7 +143,7 @@ func _test_built_structure() -> void:
 		)
 		# The ramp must meet the deck with no step: its top face at the front
 		# end is at or below deck level (a lip would stop the marble dead).
-		var ramp: Node3D = board.get_node_or_null("RampBody")
+		var ramp: Node3D = board.board.get_node_or_null("RampBody")
 		var ramp_shape: CollisionShape3D = ramp.get_child(0) as CollisionShape3D
 		var ramp_size: Vector3 = (ramp_shape.shape as BoxShape3D).size
 		var half_len: float = ramp_size.z * 0.5
