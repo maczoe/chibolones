@@ -1,0 +1,30 @@
+[gd_resource type="Resource" script_class="BoardDef" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/core/board_def.gd" id="1_board"]
+[ext_resource type="Texture2D" path="res://data/art/emblem_27_rana.svg" id="2_emblem"]
+
+[resource]
+script = ExtResource("1_board")
+theme_name = "La Rana"
+objective_target = 60
+length = 8.0
+board_color = Color(0.180, 0.545, 0.243, 1)
+frame_color = Color(0.106, 0.318, 0.145, 1)
+notch_glow_color = Color(1.000, 0.933, 0.474, 1)
+bulb_color = Color(0.941, 0.988, 0.588, 1)
+bulb_pattern_speed = 9.0
+light_color = Color(0.545, 0.925, 0.427, 1)
+ambient_energy = 0.60
+backdrop_color_a = Color(0.098, 0.400, 0.165, 1)
+backdrop_color_b = Color(0.851, 0.957, 0.483, 1)
+backdrop_color_c = Color(0.235, 0.682, 0.290, 1)
+backdrop_speed = 0.5
+backdrop_scale = 10.0
+backdrop_style = &"waves"
+floor_checker_a = Color(0.960, 0.940, 0.830, 1)
+floor_checker_b = Color(0.474, 0.796, 0.318, 1)
+floor_checker_size = 14.0
+emblem = ExtResource("2_emblem")
+deck_art_width = 1.6
+deck_art_side_width = 0.5
+modifiers = Array[StringName]([&"rana"])

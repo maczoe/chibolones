@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="BoardModifierDef" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/core/board_modifier_def.gd" id="1_modifier"]
+
+[resource]
+script = ExtResource("1_modifier")
+id = &"rana"
+display_name = "Rana"
+description = "Los bordes bumper rebotan la canica con inercia: cada rebote en pared redobla el tiro (x2, x4, x8...)."
+wall_bounciness = 0.6
+wall_hit_mult = 2.0

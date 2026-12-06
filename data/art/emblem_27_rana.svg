@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <!-- lottery-frog: green body, darker spots, cream belly -->
+  <ellipse cx="32" cy="42" rx="18" ry="14" fill="#2e8b3d"/>
+  <ellipse cx="32" cy="48" rx="11" ry="7" fill="#f2e8cf"/>
+  <!-- folded legs -->
+  <ellipse cx="16" cy="50" rx="7" ry="4.5" fill="#22732f" transform="rotate(-25 16 50)"/>
+  <ellipse cx="48" cy="50" rx="7" ry="4.5" fill="#22732f" transform="rotate(25 48 50)"/>
+  <!-- eyes on top, like the lottery card -->
+  <circle cx="22" cy="24" r="6" fill="#2e8b3d"/>
+  <circle cx="42" cy="24" r="6" fill="#2e8b3d"/>
+  <circle cx="22" cy="23" r="3" fill="#f2e8cf"/>
+  <circle cx="42" cy="23" r="3" fill="#f2e8cf"/>
+  <circle cx="22" cy="23" r="1.4" fill="#131313"/>
+  <circle cx="42" cy="23" r="1.4" fill="#131313"/>
+  <!-- darker back spots -->
+  <circle cx="26" cy="38" r="2.2" fill="#22732f"/>
+  <circle cx="36" cy="35" r="2.2" fill="#22732f"/>
+  <circle cx="41" cy="41" r="2.2" fill="#22732f"/>
+  <!-- smile -->
+  <path d="M26 53 Q32 57 38 53" stroke="#131313" stroke-width="1.6" fill="none"/>
+</svg>
