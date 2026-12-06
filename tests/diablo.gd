@@ -41,6 +41,7 @@ func _run() -> void:
 	await _test_trap_voids_the_throw()
 	await _test_boss_silences_one_prize()
 	await _test_silenced_prize_does_not_score()
+	await _test_chest_keeps_the_silence()
 	_finish()
 
 
@@ -236,6 +237,63 @@ func _test_boss_silences_one_prize() -> void:
 
 
 # --- (f) The silenced prize's effect does not score -----------------------
+
+
+## Opening a chest rebuilds the prize rail; the silenced prize must stay
+## silenced (and marked) across that refresh, and if the chest makes the
+## player discard the silenced prize itself the silence must re-target a new
+## one instead of evaporating (user report, 2026-12-06).
+func _test_chest_keeps_the_silence() -> void:
+	var permanents: Array = []
+	for prize in content.prizes():
+		if prize.prize_class == PrizeDef.PrizeClass.PERMANENT:
+			permanents.append(prize)
+	if permanents.size() < 3:
+		_check(false, "need 3 permanent prizes to test the chest refresh")
+		return
+	var board := await _open_diablo([permanents[0], permanents[1], permanents[2]])
+	var silenced_id: String = game.silenced_prize_id
+	_check(silenced_id != "", "the boss should silence one prize first")
+	# A chest grant changes the shelf and the board refreshes the rail.
+	game.add_prize(permanents[2] if permanents[2].id != silenced_id else permanents[0])
+	board._refresh_prizes()
+	hud_marked(board, silenced_id, "after a chest grant")
+	_check(
+		game.silenced_prize_id == silenced_id,
+		"a chest must not clear the silence (%s -> %s)" % [silenced_id, game.silenced_prize_id]
+	)
+	# The player discards the silenced prize itself: the silence re-targets.
+	var victim: PrizeDef = null
+	for prize in game.prizes:
+		if prize.id == silenced_id:
+			victim = prize
+	if victim != null:
+		game.discard_prize(victim)
+		board._refresh_prizes()
+		_check(
+			game.silenced_prize_id != "" and game.silenced_prize_id != silenced_id,
+			"the silence should re-target a new prize, still '%s'" % game.silenced_prize_id
+		)
+		var still_owned := false
+		for prize in game.prizes:
+			if prize.id == game.silenced_prize_id:
+				still_owned = true
+		_check(still_owned, "the re-targeted prize must be one the player owns")
+		_check(
+			game.active_prizes().size() == game.prizes.size() - 1,
+			"exactly one prize stays silenced after the re-target"
+		)
+	board.queue_free()
+	await physics_frame
+
+
+func hud_marked(board: Node3D, prize_id: String, label: String) -> void:
+	var marked := false
+	for node in board.hud.find_children("*", "Label", true, false):
+		var text: String = (node as Label).text
+		if text.contains("SILENCIADO"):
+			marked = true
+	_check(marked, "the rail should keep the silenced mark %s" % label)
 
 
 func _test_silenced_prize_does_not_score() -> void:

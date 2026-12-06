@@ -440,6 +440,18 @@ func active_prizes() -> Array[PrizeDef]:
 	return out
 
 
+## The silenced prize left the shelf (a chest discard): the silence has to
+## land on a prize the player still owns, never evaporate. Returns the new
+## target when it had to re-pick, null when the current one still stands.
+func revalidate_silence() -> PrizeDef:
+	if silenced_prize_id == "":
+		return null
+	for prize in prizes:
+		if prize != null and prize.id == silenced_prize_id:
+			return null
+	return silence_random_prize()
+
+
 ## Silence one random permanent prize (El Diablo). Returns the priced def it
 ## silenced, or null when the shelf holds no permanent prize.
 func silence_random_prize() -> PrizeDef:

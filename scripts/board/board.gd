@@ -293,7 +293,7 @@ func _ready() -> void:
 	hud.set_target(run_objective, objective_state)
 	hud.set_money(Game.money)
 	Game.money_changed.connect(hud.set_money)
-	hud.set_prizes(Game.prizes)
+	_refresh_prizes()
 	hud.set_consumables(Game.consumables)
 	_refresh_hand()
 	# El Diablo (W4): this boss silences one random permanent prize for the
@@ -2522,7 +2522,7 @@ func _on_chest_revealed(chest: Dictionary, drawn_prize: PrizeDef) -> void:
 		if bool(chest.get("discovered", false)):
 			prefix = "¡Descubrimiento! "
 		hud.flash("%s%s (%s)" % [prefix, drawn_prize.display_name, drawn_prize.class_name_text()])
-		hud.set_prizes(Game.prizes)
+		_refresh_prizes()
 		hud.set_consumables(Game.consumables)
 	else:
 		# A shelf filled up between the draw and the reveal: pay the fallback
@@ -2542,7 +2542,7 @@ func _on_chest_revealed(chest: Dictionary, drawn_prize: PrizeDef) -> void:
 func _on_chest_choice_picked(old_prize: PrizeDef, chest: Dictionary, drawn_prize: PrizeDef) -> void:
 	Game.discard_prize(old_prize)
 	Game.add_prize(drawn_prize)
-	hud.set_prizes(Game.prizes)
+	_refresh_prizes()
 	hud.set_consumables(Game.consumables)
 	var dropped: String = old_prize.display_name if old_prize != null else "?"
 	var arrived: String = drawn_prize.display_name if drawn_prize != null else "?"
@@ -2571,6 +2571,22 @@ func _retire_chest(chest: Dictionary) -> void:
 
 ## Owned prizes of one class, in shelf order: the discard choice offers exactly
 ## these, so the pick always frees a slot the drawn prize can take.
+## The prize rail, always telling the truth about the boss: the silenced prize
+## keeps its card (crossed out) through every shelf change, chest included.
+func _refresh_prizes() -> void:
+	# El Diablo: a shelf change (chest grant, discard) may have dropped the
+	# silenced prize. The silence then lands on another owned permanent
+	# instead of evaporating with it.
+	if Game.silenced_prize_id != "" and board_def != null and board_def.modifiers.has(&"diablo"):
+		var retargeted: PrizeDef = Game.revalidate_silence()
+		if retargeted != null:
+			hud.flash("El Diablo silencio: %s" % retargeted.display_name)
+	var dead: Array[String] = []
+	if Game.silenced_prize_id != "":
+		dead.append(Game.silenced_prize_id)
+	hud.set_prizes(Game.prizes, dead)
+
+
 func _owned_prizes_of_class(prize_class: PrizeDef.PrizeClass) -> Array[PrizeDef]:
 	var owned: Array[PrizeDef] = []
 	var shelf: Array[PrizeDef] = Game.prizes
