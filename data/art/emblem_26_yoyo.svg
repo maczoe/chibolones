@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <rect width="64" height="64" fill="#4a0d12"/>
+  <!-- yoyo string -->
+  <path d="M32 6 Q26 16 32 26" stroke="#f2e8cf" stroke-width="2.5" fill="none"/>
+  <!-- yoyo body: red disc with darker rim -->
+  <circle cx="32" cy="40" r="14" fill="#d92b2b"/>
+  <circle cx="32" cy="40" r="14" fill="none" stroke="#7a1015" stroke-width="3"/>
+  <!-- complementary teal hub -->
+  <circle cx="32" cy="40" r="5" fill="#17c3b2"/>
+  <circle cx="32" cy="40" r="2" fill="#f2e8cf"/>
+  <!-- spiral accents in the complementary color -->
+  <path d="M18 40 A14 14 0 0 1 32 26" stroke="#17c3b2" stroke-width="2" fill="none"/>
+  <path d="M46 40 A14 14 0 0 1 32 54" stroke="#17c3b2" stroke-width="2" fill="none"/>
+</svg>

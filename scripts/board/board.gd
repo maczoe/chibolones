@@ -79,6 +79,13 @@ var fx_lock := false
 ## Test seam: when a suite runs outside the physics step it can turn the
 ## deferred fireworks apply on to watch the exact real-game ordering.
 var _force_score_defer := false
+## El Yoyo: descend this far below the marble's own z peak to arm the
+## returning x2 (the ramp lost its marble; it is coming back).
+const YOYO_RETURN_DESCENT := 0.08
+## El Yoyo: climb this far above the peak to clear a returning flag --
+## going up again is not the return.
+const YOYO_RECLIMB_CLEAR := 0.05
+
 ## True only while _update_flight scans the marbles in the physics tick:
 ## the real-play discriminator for deferring the score apply behind the
 ## fireworks show.
@@ -874,6 +881,9 @@ func _update_flight(delta: float) -> void:
 			continue
 		var speed: float = marble.linear_velocity.length()
 		var local: Vector3 = board.to_local(marble.global_position)
+		# El Yoyo: track the marble's own z travel. The first descent from
+		# its peak arms the returning x2 for the rest of the flight.
+		_arm_yoyo_direction(marble, local)
 		# Off-board exits. Only the player-side edge forgives: the throw is
 		# returned so it can be thrown again. Back and side exits lose it —
 		# unless the marble is a Rebote: its side exits refund too.
@@ -999,6 +1009,24 @@ func _discard_marble(marble: RigidBody3D) -> void:
 	settle_times.erase(marble)
 	stuck_track.erase(marble)
 	marble.queue_free()
+
+
+func _arm_yoyo_direction(marble: RigidBody3D, local: Vector3) -> void:
+	if marble == null or marble.freeze:
+		return
+	var z: float = local.z
+	var peak: float = float(marble.get_meta(&"yoyo_peak", z))
+	if z > peak + YOYO_RECLIMB_CLEAR:
+		# Climbing again: a new personal peak and the return is gone.
+		marble.set_meta(&"yoyo_peak", z)
+		marble.set_meta(&"yoyo_returning", false)
+	elif z < peak - YOYO_RETURN_DESCENT:
+		# The marble reversed at its peak and is coming back down the ramp
+		# toward the player: the yoyo x2 runs from here on.
+		marble.set_meta(&"yoyo_peak", maxf(peak, z))
+		marble.set_meta(&"yoyo_returning", true)
+	else:
+		marble.set_meta(&"yoyo_peak", maxf(peak, z))
 
 
 ## One stuck-detector checkpoint per marble: every STUCK_CHECK_INTERVAL the
@@ -1183,7 +1211,7 @@ func _embed(marble: RigidBody3D, hole: Dictionary, speed: float = 0.0) -> void:
 	var base_value: int = hole.score
 	if _def_has(&"copy_prev") and last_throw_score > 0:
 		base_value = last_throw_score
-	var breakdown := score_engine.evaluate_embed(base_value, _score_context(hole))
+	var breakdown := score_engine.evaluate_embed(base_value, _score_context(hole, marble))
 	last_breakdown = breakdown
 	var boosted := breakdown.final()
 	pending_result = "Incrustada en muesca de %d: +%d" % [base_value, boosted]
@@ -1223,7 +1251,7 @@ func _apply_embed_score(hole: Dictionary, boosted: int) -> void:
 
 ## Facts the hook contract reads for one embed: the board node plus this
 ## throw's state. Every contribution lands in the breakdown, never here.
-func _score_context(hole: Dictionary) -> Dictionary:
+func _score_context(hole: Dictionary, marble: RigidBody3D = null) -> Dictionary:
 	return {
 		"board": self,
 		"throw":
@@ -1234,6 +1262,7 @@ func _score_context(hole: Dictionary) -> Dictionary:
 			"wall_mult": wall_mult,
 			"wall_source": wall_source_name(),
 			"center": _is_center_hole(hole),
+			"returning": is_instance_valid(marble) and bool(marble.get_meta(&"yoyo_returning", false)),
 			"tilt": shot_tilt,
 			"power": power,
 		},

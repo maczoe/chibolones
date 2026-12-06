@@ -14,6 +14,14 @@ extends Node
 const SWING_AMPLITUDE := 0.5
 ## Fantasma: seconds each half of the hide/show cycle lasts.
 const PHASE_PERIOD := 2.0
+
+## Espejo: like Yoyo... the glass bar color seal.
+## El Yoyo: descend this far below the marble's own z peak to arm the
+## returning x2 (the ramp lost its marble; it is coming back).
+const YOYO_RETURN_DESCENT := 0.08
+## El Yoyo: climb this far above the peak to clear a returning flag —
+## going up again is not the return.
+const YOYO_RECLIMB_CLEAR := 0.05
 ## Iman: attraction only reaches this far from an embedded marble.
 const MAGNET_RANGE := 1.0
 ## Inside this distance of an embedded marble the pull would only grind the
@@ -45,6 +53,7 @@ var grid_swing_speed := 0.0
 ## light beam marks the middle of the board.
 var mirror_score := false
 var decision_timer_sec := 0.0
+var return_mult := 1.0
 ## Guac-a-mole: traps on a timer. Count of simultaneous moles and seconds
 ## between re-rolls.
 var mole_trap_count := 0
@@ -82,6 +91,7 @@ func setup(owner_board: Node3D, defs: Array[BoardModifierDef]) -> void:
 		magnet_strength = maxf(magnet_strength, def.magnet_strength)
 		grid_swing_speed = maxf(grid_swing_speed, def.grid_swing_speed)
 		decision_timer_sec = maxf(decision_timer_sec, def.decision_timer_sec)
+		return_mult = maxf(return_mult, def.return_mult)
 		value_shuffle = value_shuffle or def.value_shuffle
 		cover_notch = cover_notch or def.cover_notch
 		phase_notch = phase_notch or def.phase_notch

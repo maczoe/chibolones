@@ -40,6 +40,11 @@ extends Resource
 ## value of their symmetric opposite notch; the center stays plain.
 @export var mirror_score: bool = false
 
+@export_group("Yoyo rules")
+## Yoyo: the xMult a marble earns when it embeds while returning down the
+## ramp (it climbed, stalled and comes back toward the player; 1 = off).
+@export var return_mult: float = 1.0
+
 @export_group("Mole rules")
 ## Guac-a-mole: how many holes are traps at any moment (0 = off). The trap
 ## set re-rolls on a timer; occupied holes never turn into traps.
@@ -81,9 +86,17 @@ func interested_in() -> Array[StringName]:
 ## the base value of the notch mirrored across the middle of the board. The
 ## mirrored value is a pure grid lookup (hole_value), so an embedded or
 ## trapped opposite notch does not change it.
-func contribute_embed(_base: int, ctx: Dictionary) -> void:
-	if not mirror_score:
-		return
+func contribute_embed(base: int, ctx: Dictionary) -> void:
+	if mirror_score:
+		_contribute_mirror_scope(ctx)
+	if not is_equal_approx(return_mult, 1.0):
+		var throw_ctx: Dictionary = ctx.get("throw", {})
+		if bool(throw_ctx.get("returning", false)):
+			var mults: Dictionary = ctx.get("mults", {})
+			mults[StringName(display_name)] = return_mult
+
+
+func _contribute_mirror_scope(ctx: Dictionary) -> void:
 	var throw_ctx: Dictionary = ctx.get("throw", {})
 	if bool(throw_ctx.get("center", false)):
 		return
