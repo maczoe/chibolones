@@ -42,7 +42,7 @@ func evaluate_embed(base_value: int, ctx: Dictionary = {}) -> ScoreBreakdown:
 	var throw_ctx: Dictionary = context.get("throw", {})
 
 	# (1) Prizes owned this run (permanent, hook contract).
-	for prize in Game.prizes:
+	for prize in Game.active_prizes():
 		if prize != null and prize.interested_in().has(&"embed"):
 			prize.contribute_embed(base_value, context)
 

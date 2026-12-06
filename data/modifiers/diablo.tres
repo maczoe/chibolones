@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="BoardModifierDef" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/core/board_modifier_def.gd" id="1_modifier"]
+
+[resource]
+script = ExtResource("1_modifier")
+id = &"diablo"
+display_name = "El Diablo"
+description = "Tres agujeros nulos cambian cada tiro y el Diablo silencia un premio al azar: su efecto no cuenta en este tablero."
+mole_trap_count = 3
+mole_trap_interval = 0.0
+trap_on_throw_start = true

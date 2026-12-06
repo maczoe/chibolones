@@ -296,6 +296,15 @@ func _ready() -> void:
 	hud.set_prizes(Game.prizes)
 	hud.set_consumables(Game.consumables)
 	_refresh_hand()
+	# El Diablo (W4): this boss silences one random permanent prize for the
+	# whole board. The card stays on the rail, crossed out, and every effect
+	# path reads Game.active_prizes() so the silenced one never applies.
+	if board_def.modifiers.has(&"diablo"):
+		var silenced: PrizeDef = Game.silence_random_prize()
+		if silenced != null:
+			var dead_list: Array[String] = [Game.silenced_prize_id]
+			hud.set_prizes(Game.prizes, dead_list)
+			hud.flash("El Diablo silencio: %s" % silenced.display_name)
 	# W3c HUD: the board rule goes to the top-center cue, the name to the
 	# sidebar title with the run subtitle.
 	hud.set_board_title(board_def.theme_name, _effects_line(), _board_subtitle())
@@ -1457,7 +1466,7 @@ func _on_wall_hit(_side: StringName, _impact_speed: float) -> void:
 ## board keeps plus each prize's own per-wall factor.
 func wall_total() -> float:
 	var total := wall_mult
-	for prize in Game.prizes:
+	for prize in Game.active_prizes():
 		total *= pow(prize.wall_mult_per_hit(), wall_hits)
 	return total
 
@@ -1467,7 +1476,7 @@ func wall_total() -> float:
 func wall_source_name() -> String:
 	if board_theme != null and not is_equal_approx(board_theme.wall_hit_mult, 1.0):
 		return String(board_theme.wall_source)
-	for prize in Game.prizes:
+	for prize in Game.active_prizes():
 		if not is_equal_approx(prize.wall_mult_per_hit(), 1.0):
 			return prize.display_name
 	return "Paredes"
@@ -1478,7 +1487,7 @@ func wall_source_name() -> String:
 ## Globo's per-board extra throws, summed over the run's prizes.
 func _prize_extra_throws() -> int:
 	var extra := 0
-	for prize in Game.prizes:
+	for prize in Game.active_prizes():
 		if prize != null and prize.effect == &"extra_throw":
 			extra += int(prize.params.get("per_board", 1))
 	return extra
@@ -1489,7 +1498,7 @@ func _prize_extra_throws() -> int:
 ## board's instant consumable (D8, one board only).
 func effective_skip_speed() -> float:
 	var scale := consumable_skip_scale
-	for prize in Game.prizes:
+	for prize in Game.active_prizes():
 		if prize != null and prize.effect == &"skip_speed_scale":
 			scale *= float(prize.params.get("scale", 1.0))
 	return board_def.skip_speed * scale
@@ -1631,7 +1640,7 @@ func _boleto_replay(outcome: StringName) -> bool:
 
 ## Any owned run prize carries this effect id.
 func _prize_has(effect: StringName) -> bool:
-	for prize in Game.prizes:
+	for prize in Game.active_prizes():
 		if prize != null and prize.effect == effect:
 			return true
 	return false

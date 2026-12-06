@@ -184,6 +184,11 @@ var extra_throws := 0
 ## economy, the block factor left at x1. True only between start_debug_run()
 ## and the end of that board, which returns to the menu.
 var debug_mode := false
+## El Diablo (W4): the boss silences ONE random permanent prize for the
+## current board. The def stays on the shelf (the HUD shows it crossed out)
+## but its effects do not apply: scoring and every board rule read
+## active_prizes() instead of prizes. begin_board clears it.
+var silenced_prize_id: String = ""
 ## W4 debug end menu: a finished debug board stays on screen with its score
 ## and opens the REPETIR / MODO DEBUG choice instead of leaving; true only
 ## between a debug board end and the player's pick.
@@ -418,7 +423,36 @@ func restart_board() -> void:
 ## already left the inventory.
 func begin_board() -> void:
 	debug_end_active = false
+	silenced_prize_id = ""
 	ammo.assign(inventory)
+
+
+## The prizes whose effects DO apply this board: every owned one minus the
+## prize the boss silenced. Display code keeps reading `prizes`.
+func active_prizes() -> Array[PrizeDef]:
+	var out: Array[PrizeDef] = []
+	for prize in prizes:
+		if prize == null:
+			continue
+		if silenced_prize_id != "" and prize.id == silenced_prize_id:
+			continue
+		out.append(prize)
+	return out
+
+
+## Silence one random permanent prize (El Diablo). Returns the priced def it
+## silenced, or null when the shelf holds no permanent prize.
+func silence_random_prize() -> PrizeDef:
+	var candidates: Array[PrizeDef] = []
+	for prize in prizes:
+		if prize != null and prize.prize_class == PrizeDef.PrizeClass.PERMANENT:
+			candidates.append(prize)
+	if candidates.is_empty():
+		silenced_prize_id = ""
+		return null
+	var picked: PrizeDef = candidates[randi() % candidates.size()]
+	silenced_prize_id = picked.id
+	return picked
 
 
 ## A thrown marble resolved without a refund (S4): it leaves the board ammo

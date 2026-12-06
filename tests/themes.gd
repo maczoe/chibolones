@@ -28,7 +28,7 @@ const EXPECTED_MODIFIERS := {
 	19: [&"fantasma"],
 	20: [&"trapecio", &"cronometrado"],
 }
-const BACKDROP_STYLES := [&"waves", &"spiral", &"rays", &"stars", &"rings"]
+const BACKDROP_STYLES := [&"waves", &"spiral", &"rays", &"stars", &"rings", &"fire"]
 
 var game
 var content
@@ -87,8 +87,8 @@ func _check(condition: bool, label: String) -> void:
 
 func _test_board_defs() -> void:
 	_check(
-		content.board_count() == 29,
-		"ContentDB should index 29 boards, got %d" % content.board_count()
+		content.board_count() == 30,
+		"ContentDB should index 30 boards, got %d" % content.board_count()
 	)
 	var names := {}
 	var paths := {}

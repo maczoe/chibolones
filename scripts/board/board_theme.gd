@@ -58,6 +58,8 @@ var return_mult := 1.0
 ## between re-rolls.
 var mole_trap_count := 0
 var mole_trap_interval := 0.0
+## El Diablo (W4): traps re-roll at each throw start, no timer at all.
+var trap_on_throw_start := false
 var mole_timer: Timer
 ## Source name of the wall multiplier, for the score breakdown line.
 var wall_source: StringName = &""
@@ -97,6 +99,7 @@ func setup(owner_board: Node3D, defs: Array[BoardModifierDef]) -> void:
 		phase_notch = phase_notch or def.phase_notch
 		mirror_score = mirror_score or def.mirror_score
 		mole_trap_count = maxi(mole_trap_count, def.mole_trap_count)
+		trap_on_throw_start = trap_on_throw_start or def.trap_on_throw_start
 		if def.mole_trap_interval > 0.0:
 			mole_trap_interval = maxf(mole_trap_interval, def.mole_trap_interval)
 		if not is_equal_approx(def.wall_hit_mult, 1.0):
@@ -169,6 +172,13 @@ func _paint_mirror_beam() -> void:
 ## and restores every previous trap to its real value; an embed into a
 ## live trap voids the throw (tiro anulado, D12).
 func _start_moles() -> void:
+	# El Diablo draws its nulls ONCE per throw and keeps them still: no timer
+	# node at all, the re-roll rides on_throw_started instead.
+	if trap_on_throw_start:
+		# setup() runs before the board lays out its holes, so the first draw
+		# waits a frame; every later draw rides on_throw_started.
+		call_deferred("_roll_moles")
+		return
 	_roll_moles()
 	mole_timer = Timer.new()
 	mole_timer.wait_time = mole_trap_interval
@@ -269,6 +279,8 @@ func on_throw_started() -> void:
 		cover_random_notch()
 	if phase_notch:
 		start_phase_notch()
+	if trap_on_throw_start and mole_trap_count > 0:
+		_roll_moles()
 	reset_decision()
 
 

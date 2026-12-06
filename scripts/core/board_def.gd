@@ -183,6 +183,7 @@ const BACKDROP_SHADERS := {
 	&"spiral": "res://scripts/board/shaders/backdrop_spiral.gdshader",
 	&"rays": "res://scripts/board/shaders/backdrop_rays.gdshader",
 	&"stars": "res://scripts/board/shaders/backdrop_stars.gdshader",
+	&"fire": "res://scripts/board/shaders/backdrop_fire.gdshader",
 	&"rings": "res://scripts/board/shaders/backdrop_rings.gdshader",
 }
 

@@ -51,6 +51,9 @@ extends Resource
 @export var mole_trap_count: int = 0
 ## Seconds between mole re-rolls.
 @export var mole_trap_interval: float = 2.5
+## Re-roll the trap set at the START of every throw instead of on a timer
+## (W4 El Diablo: the three null holes hold still for the whole turn).
+@export var trap_on_throw_start: bool = false
 
 
 ## M3 hook contract: the trigger half of the shared contract, symmetric

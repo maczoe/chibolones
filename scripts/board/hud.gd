@@ -239,18 +239,25 @@ func set_timer(seconds_left: int) -> void:
 ## Active prizes as rail cards: orb, name and what the prize does. Called
 ## again replaces the whole list. Cards are runtime state per run, so they
 ## stay code-built (rework S6: only FIXED structure lives in the .tscn).
-func set_prizes(list: Array[PrizeDef]) -> void:
+func set_prizes(list: Array[PrizeDef], silenced: Array[String] = []) -> void:
 	for badge in prize_box.get_children():
 		prize_box.remove_child(badge)
 		badge.queue_free()
 	for prize in list:
+		var dead: bool = silenced.has(prize.id)
 		var card := _rail_card(Color("241552"), Color("2e1b58"), [10.0, 10.0, 8.0, 8.0])
 		var column: VBoxContainer = card.get_child(0).get_child(1)
 		var name_label := _hud_label(16, Color.WHITE)
 		name_label.text = prize.display_name
+		if dead:
+			name_label.text += "  (SILENCIADO)"
+			name_label.modulate = Color(1.0, 0.45, 0.45)
 		column.add_child(name_label)
 		var desc := _hud_label(14, Color("cdb8ff"))
 		desc.text = prize.effect_description()
+		if dead:
+			desc.text = "El Diablo silencio este premio: su efecto no cuenta en este tablero."
+			desc.modulate = Color(1.0, 0.55, 0.55)
 		desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		desc.custom_minimum_size = Vector2(360, 0)
 		column.add_child(desc)

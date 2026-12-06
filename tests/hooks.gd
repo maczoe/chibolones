@@ -165,6 +165,7 @@ func _test_modifier_defs() -> void:
 		&"guacamole": {"mole_trap_count": 4},
 		&"yoyo": {"return_mult": 2.0},
 		&"rana": {"wall_bounciness": 0.7, "wall_hit_mult": 2.0},
+		&"diablo": {"mole_trap_count": 3, "trap_on_throw_start": true},
 	}
 	var seen := {}
 	for id in expected:

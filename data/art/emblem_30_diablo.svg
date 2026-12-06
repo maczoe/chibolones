@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <!-- lottery devil: red face, horns, pointed beard -->
+  <path d="M32 8 l-6 6 h12 z" fill="#8e1414"/>
+  <path d="M18 20 q-4 -12 6 -12 q-2 6 2 9 z" fill="#8e1414"/>
+  <path d="M46 20 q4 -12 -6 -12 q2 6 -2 9 z" fill="#8e1414"/>
+  <!-- head -->
+  <ellipse cx="32" cy="30" rx="15" ry="14" fill="#c62828"/>
+  <!-- eyes -->
+  <circle cx="26" cy="27" r="3.2" fill="#ffe066"/>
+  <circle cx="38" cy="27" r="3.2" fill="#ffe066"/>
+  <circle cx="26" cy="27" r="1.4" fill="#1a0505"/>
+  <circle cx="38" cy="27" r="1.4" fill="#1a0505"/>
+  <!-- grin -->
+  <path d="M23 36 q9 8 18 0" stroke="#1a0505" stroke-width="2" fill="none"/>
+  <path d="M28 39 l1.5 4 l1.5 -4 z" fill="#ffe066"/>
+  <path d="M34 39 l1.5 4 l1.5 -4 z" fill="#ffe066"/>
+  <!-- pointed beard -->
+  <path d="M32 44 l-6 6 l6 12 l6 -12 z" fill="#8e1414"/>
+  <!-- embers -->
+  <circle cx="14" cy="46" r="1.6" fill="#ff8a1f"/>
+  <circle cx="50" cy="48" r="1.4" fill="#ff8a1f"/>
+  <circle cx="46" cy="12" r="1.2" fill="#ffd166"/>
+</svg>

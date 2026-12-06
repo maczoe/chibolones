@@ -1,0 +1,30 @@
+[gd_resource type="Resource" script_class="BoardDef" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/core/board_def.gd" id="1_board"]
+[ext_resource type="Texture2D" path="res://data/art/emblem_30_diablo.svg" id="2_emblem"]
+
+[resource]
+script = ExtResource("1_board")
+theme_name = "El Diablo"
+objective_target = 300
+length = 8.0
+board_color = Color(0.180, 0.043, 0.043, 1)
+frame_color = Color(0.106, 0.024, 0.024, 1)
+notch_glow_color = Color(1.000, 0.435, 0.169, 1)
+bulb_color = Color(1.000, 0.302, 0.106, 1)
+bulb_pattern_speed = 11.0
+light_color = Color(1.000, 0.353, 0.129, 1)
+ambient_energy = 0.50
+backdrop_color_a = Color(0.212, 0.024, 0.024, 1)
+backdrop_color_b = Color(0.878, 0.239, 0.043, 1)
+backdrop_color_c = Color(1.000, 0.749, 0.204, 1)
+backdrop_speed = 1.0
+backdrop_scale = 10.0
+backdrop_style = &"fire"
+floor_checker_a = Color(0.965, 0.702, 0.302, 1)
+floor_checker_b = Color(0.243, 0.047, 0.047, 1)
+floor_checker_size = 14.0
+emblem = ExtResource("2_emblem")
+deck_art_width = 1.6
+deck_art_side_width = 0.5
+modifiers = Array[StringName]([&"diablo"])
