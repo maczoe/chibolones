@@ -153,9 +153,9 @@ func _test_board_defs() -> void:
 				)
 			)
 			_check(
-				is_equal_approx(def.backdrop_speed, 0.0),
+				def.backdrop_speed >= 0.0 and def.backdrop_speed <= 1.0,
 				(
-					"board '%s' night sky must not animate, speed is %s"
+					"board '%s' stars backdrop_speed should stay in 0..1 (slow breathe), got %s"
 					% [def.theme_name, def.backdrop_speed]
 				)
 			)

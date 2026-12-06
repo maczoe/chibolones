@@ -494,6 +494,11 @@ func _physics_process(delta: float) -> void:
 	if shake_trauma > 0.0:
 		shake_trauma = maxf(shake_trauma - SHAKE_DECAY_PER_SEC * delta, 0.0)
 		_apply_camera()
+	# The stars backdrop breathes through a uniform clock (a pure camera
+	# material, no node to tick): Orion's def carries speed~0.6.
+	if not backdrop_mats.is_empty() and board_def.backdrop_style == &"stars":
+		for mat in backdrop_mats:
+			mat.set_shader_parameter("sky_time", Time.get_ticks_msec() / 1000.0)
 	_tick_idle(delta)
 	_animate_bulbs(delta)
 	# Cronometrado: every decision step runs on a clock; on expiry the board
@@ -1870,8 +1875,13 @@ func _build_floor_material() -> ShaderMaterial:
 
 
 ## Moving backdrop of the room walls. The BoardDef picks the shader variant
-## (waves, spiral or rays); every variant takes the same colors, speed and
-## scale, so one material covers the three walls of the room.
+## (waves, spiral, rays or the Orion stars); every variant takes the same
+## colors, speed and scale, so one material covers the three walls of the
+## room. The stars style additionally needs the breathing clock (sky_time);
+## the material is remembered so _physics_process can tick it.
+var backdrop_mats: Array[ShaderMaterial] = []
+
+
 func _build_backdrop() -> ShaderMaterial:
 	var mat := ShaderMaterial.new()
 	mat.shader = load(board_def.backdrop_shader_path())
@@ -1880,6 +1890,7 @@ func _build_backdrop() -> ShaderMaterial:
 	mat.set_shader_parameter("color_c", board_def.backdrop_color_c)
 	mat.set_shader_parameter("speed", board_def.backdrop_speed)
 	mat.set_shader_parameter("pattern_scale", board_def.backdrop_scale)
+	backdrop_mats.append(mat)
 	return mat
 
 
@@ -1970,6 +1981,39 @@ func _place_holes() -> void:
 			)
 
 
+## The 4-point sparkle texture the belt glow wears: bright core, orthogonal
+## thin rays and a soft skirt, cached per tint so the three stars share one
+## upload per board.
+static var _sparkle_cache: Dictionary = {}
+
+
+static func _star_sparkle_texture(tint_full: Color) -> Texture2D:
+	var key: String = "%s" % [tint_full]
+	if _sparkle_cache.has(key):
+		return _sparkle_cache[key]
+	var size := 128
+	var image := Image.create(size, size, false, Image.FORMAT_RGBA8)
+	var center := size * 0.5
+	for y in size:
+		for x in size:
+			var q := Vector2(x + 0.5 - center, y + 0.5 - center) / (size * 0.5)
+			# Cross metric: rays hug the axes; the core is radial.
+			var axis_d: float = min(absf(q.x), absf(q.y)) / 0.06
+			var inv_len: float = 1.0 / maxf(q.length(), 0.001)
+			var rays: float = maxf(1.0 - axis_d, 0.0) * inv_len * 0.30
+			var core: float = maxf(1.0 - q.length() / 0.16, 0.0)
+			var skirt: float = maxf(1.0 - q.length(), 0.0)
+			var value: float = minf(rays + core * core + skirt * skirt * 0.06, 1.0)
+			image.set_pixel(
+				x,
+				y,
+				Color(tint_full.r, tint_full.g, tint_full.b, clampf(value, 0.0, 1.0))
+			)
+	var tex := ImageTexture.create_from_image(image)
+	_sparkle_cache[key] = tex
+	return tex
+
+
 func _place_hole(pos: Vector3, score: int, index: int, trap := false) -> void:
 	# A trap hole never scores (tiro anulado, D12): the value it paints is
 	# the X, not a number.
@@ -1999,25 +2043,28 @@ func _place_hole(pos: Vector3, score: int, index: int, trap := false) -> void:
 	ring_mat.emission = Color(1.0, 0.2, 0.25) if trap else board_def.notch_glow_color
 	ring_mat.emission_energy_multiplier = 2.0
 	ring.material_override = ring_mat
-	# Belt stars (W4 Orion): identity glow holes get a soft additive halo
-	# quad behind the notch and a hotter ring. Data-not-a-rule: is_glow_hole.
+	# Belt stars (W4 Orion): identity glow holes get a star-shaped additive
+	# halo (4-point sparkle texture, not a plain quad tint) plus a hotter
+	# ring. Data-not-a-rule: is_glow_hole.
 	var row := index / board_def.cols
 	var col := index % board_def.cols
 	if board_def.is_glow_hole(row, col):
-		ring_mat.emission_energy_multiplier = 3.4
+		ring_mat.emission_energy_multiplier = 4.2
 		var halo := MeshInstance3D.new()
 		halo.name = "BeltGlow"
 		var quad := QuadMesh.new()
-		quad.size = Vector2(0.55, 0.55)
+		quad.size = Vector2(0.85, 0.85)
 		halo.mesh = quad
 		var halo_mat := StandardMaterial3D.new()
 		halo_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 		halo_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 		halo_mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-		halo_mat.albedo_color = Color(board_def.notch_glow_color.r, board_def.notch_glow_color.g, board_def.notch_glow_color.b, 0.35)
+		halo_mat.albedo_texture = _star_sparkle_texture(board_def.notch_glow_color)
+		halo_mat.albedo_color = Color(1, 1, 1, 0.9)
+		halo_mat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
 		halo.material_override = halo_mat
 		halo.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		halo.position = Vector3(0.0, 0.02, 0.0)
+		halo.position = Vector3(0.0, 0.03, 0.0)
 		unit.add_child(halo)
 		glow = halo
 	# A trap hole (D12) is painted as a red X: the number would lie, the throw

@@ -90,8 +90,8 @@ func _test_orion_def() -> void:
 		"Orion should use the static night-sky style, got '%s'" % found.backdrop_style
 	)
 	_check(
-		is_equal_approx(found.backdrop_speed, 0.0),
-		"the night sky must not animate, speed is %s" % str(found.backdrop_speed)
+		found.backdrop_speed > 0.0 and found.backdrop_speed <= 1.0,
+		"the night sky should breathe slowly (0..1), speed is %s" % str(found.backdrop_speed)
 	)
 	# The belt marks itself as glow holes in data.
 	for cell in [[2, 1], [2, 2], [2, 3]]:
