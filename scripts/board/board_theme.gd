@@ -102,59 +102,53 @@ func setup(owner_board: Node3D, defs: Array[BoardModifierDef]) -> void:
 ## so the player reads at a glance which row is the board's mirror axis.
 ## Runtime-built visual (same family as the mole timer node), not a UI
 ## scene, so the .tscn structure rules don't apply to it.
-## Espejo (new definition): a vertical light beam over the center column,
-## marking the mirror line the side scores reflect across. Celeste claro,
-## the mirror emblem's color — the board def's light_color for this theme
-## is pink, so the beam carries its own fixed color. Runtime-built visual
-## (same family as the mole timer node), not a UI scene, so the .tscn
-## structure rules don't apply to it.
-const MIRROR_BEAM_COLOR := Color(0.55, 0.94, 1.0)
+## Espejo (new definition): a translucent crystal bar lying over the center
+## column's holes, same position and tilt as that column — the aesthetic
+## mark of the mirror limit. Purely visual: no collider, no light, nothing
+## else on the center. Runtime-built visual (same family as the mole timer
+## node), not a UI scene, so the .tscn structure rules don't apply to it.
+const MIRROR_GLASS_COLOR := Color(0.55, 0.94, 1.0)
 
 
 func _paint_mirror_beam() -> void:
 	if board == null or board.board_def == null or board.holes.is_empty():
 		return
 	var def = board.board_def
+	if int(def.cols) % 2 == 0:
+		return
+	var center_col := (int(def.cols) - 1) / 2
+	var center_x := 0.0
 	var z_min := INF
 	var z_max := -INF
-	var center_x := 0.0
-	var has_center := int(def.cols) % 2 == 1
 	for hole in board.holes:
+		if int(hole.col) != center_col:
+			continue
+		center_x = float(hole.pos.x)
 		var z := float(hole.pos.z)
 		z_min = minf(z_min, z)
 		z_max = maxf(z_max, z)
-		if has_center and int(hole.col) == (int(def.cols) - 1) / 2:
-			center_x = float(hole.pos.x)
 	if z_min == INF:
 		return
-	var span := (z_max - z_min) + 1.2
-	# The beam: a thin emissive strip along the mirror line, just over the
-	# deck so the marbles roll under it untouched (no collider either way).
-	var strip := BoxMesh.new()
-	strip.size = Vector3(0.18, 0.04, span)
+	# The bar lies ON the holes of the center column: wide enough to cover a
+	# notch (marble radius 0.09), long enough to span every center hole, and
+	# low enough to read as a crystal strip laid over the deck. As a child
+	# of the board it inherits the column's exact position and tilt.
+	var span := (z_max - z_min) + 0.36
+	var glass := BoxMesh.new()
+	glass.size = Vector3(0.34, 0.16, span)
 	var mat := StandardMaterial3D.new()
-	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	mat.albedo_color = Color(MIRROR_BEAM_COLOR.r, MIRROR_BEAM_COLOR.g, MIRROR_BEAM_COLOR.b, 0.9)
-	mat.emission_enabled = true
-	mat.emission = MIRROR_BEAM_COLOR
-	mat.emission_energy_multiplier = 2.5
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	mat.albedo_color = Color(MIRROR_GLASS_COLOR.r, MIRROR_GLASS_COLOR.g, MIRROR_GLASS_COLOR.b, 0.28)
+	mat.metallic = 0.7
+	mat.roughness = 0.05
 	var beam := MeshInstance3D.new()
 	beam.name = "MirrorBeam"
-	beam.mesh = strip
+	beam.mesh = glass
 	beam.material_override = mat
 	beam.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	beam.position = Vector3(center_x, 0.05, (z_min + z_max) * 0.5)
+	beam.position = Vector3(center_x, 0.08, (z_min + z_max) * 0.5)
 	board.add_child(beam)
-	# The light half: a real OmniLight so the beam also lights the deck and
-	# the notches around the line, not just draws a strip in the air.
-	var light := OmniLight3D.new()
-	light.name = "MirrorLight"
-	light.light_color = MIRROR_BEAM_COLOR
-	light.light_energy = 3.0
-	light.omni_range = 2.2
-	light.shadow_enabled = false
-	light.position = Vector3(center_x, 0.45, (z_min + z_max) * 0.5)
-	board.add_child(light)
 
 
 ## Guac-a-mole: trap holes pop up and hide on a timer. A re-roll picks
