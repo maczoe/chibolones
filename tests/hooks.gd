@@ -367,6 +367,10 @@ func _test_mirror_score() -> void:
 	var mirror_col: int = board.board_def.cols - 1 - int(side.col)
 	var mirror_value: int = board.board_def.hole_value(int(side.row), mirror_col)
 	embeds.clear()
+	for child in board.juice.board.get_children():
+		if child is Label3D:
+			child.queue_free()
+	await physics_frame
 	var side_base: int = int(side.score)
 	board._embed(_loose_marble(board), side)
 	if embeds.size() == 1:
@@ -379,6 +383,19 @@ func _test_mirror_score() -> void:
 		board.hud.label_breakdown.text.contains("Espejo"),
 		"the HUD should show the espejo breakdown for a side embed, got '%s'"
 			% board.hud.label_breakdown.text
+	)
+	# The annotation text lands on both holes with each one's own value:
+	# the scored hole pops its base and the mirrored hole pops the value
+	# it contributed — never the summed total.
+	var labels: Array[String] = []
+	for child in board.juice.board.get_children():
+		if child is Label3D:
+			labels.append(str(child.text))
+	labels.sort()
+	_check(
+		labels.size() == 2 and labels[0] == "+10" and labels[1] == "+10",
+		"a side embed should pop +10 on both mirror holes (own values), got %s"
+			% [labels]
 	)
 	board.queue_free()
 	await physics_frame

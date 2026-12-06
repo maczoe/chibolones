@@ -73,9 +73,32 @@ func _on_embed(notch_index: int, value: int) -> void:
 
 
 func _popup(notch_index: int, value: int) -> void:
+	# Espejo mirror scoring (W4/T2): a side embed credits the scored notch
+	# with its own base PLUS the mirrored notch's value, so the text lands
+	# on BOTH holes — each showing its own contribution, never the total.
+	var breakdown: ScoreBreakdown = board.get("last_breakdown")
+	var mirror_value := 0
+	if breakdown != null:
+		for source in breakdown.adds:
+			if String(source) == "Espejo":
+				mirror_value = int(breakdown.adds[source])
+	if mirror_value > 0 and board.board_def != null:
+		var scored: Dictionary = board.holes[notch_index]
+		var mirror_col: int = int(board.board_def.cols) - 1 - int(scored.col)
+		var mirror_index: int = int(scored.row) * int(board.board_def.cols) + mirror_col
+		if mirror_index != notch_index and mirror_index >= 0 and mirror_index < board.holes.size():
+			_spawn_popup(notch_index, int(breakdown.base_value))
+			_spawn_popup(mirror_index, mirror_value)
+			return
+	_spawn_popup(notch_index, value)
+
+
+## One floating score label above a notch. The twin popups share the same
+## rise-and-fade tween as the single one had.
+func _spawn_popup(notch_index: int, shown: int) -> void:
 	var pos: Vector3 = board.holes[notch_index].pos
 	var label := Label3D.new()
-	label.text = "+%d" % value
+	label.text = "+%d" % shown
 	label.font_size = 140
 	label.pixel_size = 0.0025
 	label.modulate = Color("ffe066")

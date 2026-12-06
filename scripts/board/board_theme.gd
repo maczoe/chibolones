@@ -102,78 +102,59 @@ func setup(owner_board: Node3D, defs: Array[BoardModifierDef]) -> void:
 ## so the player reads at a glance which row is the board's mirror axis.
 ## Runtime-built visual (same family as the mole timer node), not a UI
 ## scene, so the .tscn structure rules don't apply to it.
+## Espejo (new definition): a vertical light beam over the center column,
+## marking the mirror line the side scores reflect across. Celeste claro,
+## the mirror emblem's color — the board def's light_color for this theme
+## is pink, so the beam carries its own fixed color. Runtime-built visual
+## (same family as the mole timer node), not a UI scene, so the .tscn
+## structure rules don't apply to it.
+const MIRROR_BEAM_COLOR := Color(0.55, 0.94, 1.0)
+
+
 func _paint_mirror_beam() -> void:
 	if board == null or board.board_def == null or board.holes.is_empty():
 		return
 	var def = board.board_def
-	var rows := int(def.rows)
-	var z_of_row := {}
-	var x_min := INF
-	var x_max := -INF
+	var z_min := INF
+	var z_max := -INF
+	var center_x := 0.0
+	var has_center := int(def.cols) % 2 == 1
 	for hole in board.holes:
-		var r := int(hole.row)
-		if not z_of_row.has(r):
-			z_of_row[r] = float(hole.pos.z)
-		var x := float(hole.pos.x)
-		x_min = minf(x_min, x)
-		x_max = maxf(x_max, x)
-	if x_min == INF:
+		var z := float(hole.pos.z)
+		z_min = minf(z_min, z)
+		z_max = maxf(z_max, z)
+		if has_center and int(hole.col) == (int(def.cols) - 1) / 2:
+			center_x = float(hole.pos.x)
+	if z_min == INF:
 		return
-	var z: float
-	if rows % 2 == 1:
-		z = float(z_of_row.get((rows - 1) / 2, 0.0))
-	else:
-		z = lerpf(
-			float(z_of_row.get(rows / 2 - 1, 0.0)),
-			float(z_of_row.get(rows / 2, 0.0)),
-			0.5
-		)
-	# A glass filter floating over the middle band: tall enough to read from
-	# the play camera as a 3D sheet, translucent enough to keep the notches
-	# readable underneath. No collider — it must never deflect a marble.
-	var span := (x_max - x_min) + 0.8
-	var depth := float(def.spacing_z) * 1.3
-	var height := 0.5
-	var y_center := height * 0.5 + 0.02
-	var color: Color = def.light_color
-	var core := BoxMesh.new()
-	core.size = Vector3(span, height, depth)
-	var core_mat := StandardMaterial3D.new()
-	core_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	core_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
-	core_mat.albedo_color = Color(color.r, color.g, color.b, 0.16)
-	core_mat.metallic = 0.35
-	core_mat.roughness = 0.08
-	core_mat.emission_enabled = true
-	core_mat.emission = color
-	core_mat.emission_energy_multiplier = 0.5
-	var core_node := MeshInstance3D.new()
-	core_node.name = "MirrorBeam"
-	core_node.mesh = core
-	core_node.material_override = core_mat
-	core_node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	core_node.position = Vector3((x_min + x_max) * 0.5, y_center, z)
-	board.add_child(core_node)
-	# Glass edge: a second, slightly bigger shell gives the sheet its
-	# readable outline without touching the interior tint.
-	var shell := BoxMesh.new()
-	shell.size = core.size + Vector3(0.05, 0.02, 0.05)
-	var shell_mat := StandardMaterial3D.new()
-	shell_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	shell_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
-	shell_mat.albedo_color = Color(color.r, color.g, color.b, 0.09)
-	shell_mat.metallic = 0.6
-	shell_mat.roughness = 0.05
-	shell_mat.rim_enabled = true
-	shell_mat.rim = 0.9
-	shell_mat.rim_tint = 0.3
-	var shell_node := MeshInstance3D.new()
-	shell_node.name = "MirrorBeamShell"
-	shell_node.mesh = shell
-	shell_node.material_override = shell_mat
-	shell_node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	shell_node.position = core_node.position
-	board.add_child(shell_node)
+	var span := (z_max - z_min) + 1.2
+	# The beam: a thin emissive strip along the mirror line, just over the
+	# deck so the marbles roll under it untouched (no collider either way).
+	var strip := BoxMesh.new()
+	strip.size = Vector3(0.18, 0.04, span)
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.albedo_color = Color(MIRROR_BEAM_COLOR.r, MIRROR_BEAM_COLOR.g, MIRROR_BEAM_COLOR.b, 0.9)
+	mat.emission_enabled = true
+	mat.emission = MIRROR_BEAM_COLOR
+	mat.emission_energy_multiplier = 2.5
+	var beam := MeshInstance3D.new()
+	beam.name = "MirrorBeam"
+	beam.mesh = strip
+	beam.material_override = mat
+	beam.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	beam.position = Vector3(center_x, 0.05, (z_min + z_max) * 0.5)
+	board.add_child(beam)
+	# The light half: a real OmniLight so the beam also lights the deck and
+	# the notches around the line, not just draws a strip in the air.
+	var light := OmniLight3D.new()
+	light.name = "MirrorLight"
+	light.light_color = MIRROR_BEAM_COLOR
+	light.light_energy = 3.0
+	light.omni_range = 2.2
+	light.shadow_enabled = false
+	light.position = Vector3(center_x, 0.45, (z_min + z_max) * 0.5)
+	board.add_child(light)
 
 
 ## Guac-a-mole: trap holes pop up and hide on a timer. A re-roll picks
