@@ -35,7 +35,7 @@ S12: Vertical slice de piezas: "tablero básico con temática de Juegos artifici
 - [x] T5 (S2, S5, S11): progresión ascendente por tablero (curva por bloque y bloques de 5), fin de la derrota por pasarse, pérdida solo al acabarse las canicas bajo el mínimo. Commits a3ba25b + 24368b8.
 - [x] T6 (S5): objetivos pares/impares/exactos pasan a bonus/jackpot opcional. Commit 24368b8.
 - [x] T7 (S6-S9): escenas .tscn modulares por pantalla con script constructor temporal. Commits c29abb8 (hud), 3c64643 (shop), c299265/f4aaf89/f241648/cc425b4/c04e62c/30eb98c/417fe6e (pause/win/result/menu/debug/library/chest), 5b1a1e3 (board 3D + hole.tscn + marble.tscn), 4999c28 (suite scene_structure.gd del verificador). PASS del verifier en S6-S9.
-- [ ] T8 (S12): vertical slice de tableros y jefe El Diablo; retiro del Cronometrado. Pendiente (W4).
+- [~] T8 (S12): vertical slice HECHO (9 tableros + jefe El Diablo + run de 5, commits d6b12ff/18e2682 y el resto de W4). PENDIENTE: retiro del Cronometrado (el modifier decision_timer_sec y el tablero legacy 18 siguen vivos, hoy sólo alcanzables por debug).
 - [x] T9-a (W2, U3 mínimo): checker en verde con la nueva curva (bloque 1 baselin, resto SKIP hasta W5/T9). Commit 24368b8. Upgrade completo del checker: T9/W5.
 
 ## Log

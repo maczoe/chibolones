@@ -22,10 +22,10 @@ S17 (user, El Espejo new definition, verbatim): "1. Hay un haz de luz en la fila
 ## Tasks
 
 - T1 [S13,S14] DONE commit 9d0b300. Cohete unit: board_01 re-themed to Cohete (feria espacial / juegos artificiales) + cross-board fireworks score effect, enabled only on Cohete for the first pass; committed with a headless regression suite. Commit: W4/U1.
-- T2 [S2] Define the remaining 8 pool boards with the user, one at a time (Guacamole, El Yoyo, El Fantasma, La Rana, Orión, El Espejo new definition, Básquetbol de Feria, El Diablo). Commit: one unit per board.
+- T2 [S2] DONE. The nine pool boards are defined and built (Cohete, Guacamole 4 traps, El Fantasma keep, El Espejo new mirrored scoring, El Yoyo return x2, La Rana bumper x2, Orión belt of 100s, Básquetbol ramp+canasta, El Diablo boss). Commits f4082cb, 9d03676, f04516e, 757597b, 5cfad17, f1c0de5, d6b12ff.
 - T3 [S3,S5] DONE commit 18e2682. Run of 5: Cohete fixed first, 3 random distinct pool picks, El Diablo fixed last; the 25 legacy boards left the run roster and stay reachable through the debug picker. Commit: W4/U-run.
-- T4 [S4] Demo polish per board: juice, music, sounds, complete mechanics. Commit: per-board units.
-- T5 [S1,S2] Suites green + user playtest gate per board before calling it done.
+- T4 [S4] IN PROGRESS. Done: the fireworks score show is global juice with the shell as one editable reference scene (3b531fc). Pending: music (no track exists yet), per-event sounds (only thunk.wav for embeds and fanfare.wav), per-board juice passes.
+- T5 [S1,S2] PARTIAL. The full 5-board run was played twice by the user (one win, one loss) and the flow holds. Pending: per-board playtest gate and the objective balance against the run progression (deferred by the user).
 
 ## Log
 
