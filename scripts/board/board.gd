@@ -290,6 +290,11 @@ func _ready() -> void:
 	juice = fx
 	juice.drained.connect(func(): fx_lock = false)
 	hud.set_shots(shots_left, shots_total)
+	# A run board that opens with an empty bag is unplayable: extra throws from
+	# prizes would otherwise sit there as 0/n chibolones with no game over
+	# (user report, 2026-12-06). Deferred so the board finishes building.
+	if _out_of_ammo():
+		_round_over.call_deferred()
 	hud.set_target(run_objective, objective_state)
 	hud.set_money(Game.money)
 	Game.money_changed.connect(hud.set_money)
@@ -1055,7 +1060,7 @@ func _update_flight(delta: float) -> void:
 			active_marbles.clear()
 			EventBus.throw_ended.emit(&"timed_out")
 			_consume_throw()
-		if shots_left > 0:
+		if shots_left > 0 and not _out_of_ammo():
 			# The board already reported its result: the volley is over for good.
 			# Without this the tail handed the turn back to the player, so a won
 			# board kept taking throws (playtest 2026-11-21: score 60 -> 130).
