@@ -1997,12 +1997,14 @@ static func _star_sparkle_texture(tint_full: Color) -> Texture2D:
 	for y in size:
 		for x in size:
 			var q := Vector2(x + 0.5 - center, y + 0.5 - center) / (size * 0.5)
-			# Cross metric: rays hug the axes; the core is radial.
-			var axis_d: float = min(absf(q.x), absf(q.y)) / 0.06
-			var inv_len: float = 1.0 / maxf(q.length(), 0.001)
-			var rays: float = maxf(1.0 - axis_d, 0.0) * inv_len * 0.30
-			var core: float = maxf(1.0 - q.length() / 0.16, 0.0)
-			var skirt: float = maxf(1.0 - q.length(), 0.0)
+			var d := q.length()
+			# Tapered rays (cuneiforme): the ray width shrinks linearly with
+			# distance, so each point of the cross ends in a sharp tip instead
+			# of the square-cut edge the constant-width ray drew.
+			var axis_d: float = min(absf(q.x), absf(q.y)) / (0.075 * maxf(1.0 - d, 0.003))
+			var rays: float = maxf(1.0 - axis_d, 0.0) * (1.0 / maxf(d, 0.18)) * 0.36
+			var core: float = maxf(1.0 - d / 0.16, 0.0)
+			var skirt: float = maxf(1.0 - d, 0.0)
 			var value: float = minf(rays + core * core + skirt * skirt * 0.06, 1.0)
 			image.set_pixel(
 				x,
@@ -2053,7 +2055,7 @@ func _place_hole(pos: Vector3, score: int, index: int, trap := false) -> void:
 		var halo := MeshInstance3D.new()
 		halo.name = "BeltGlow"
 		var quad := QuadMesh.new()
-		quad.size = Vector2(0.85, 0.85)
+		quad.size = Vector2(0.765, 0.765)
 		halo.mesh = quad
 		var halo_mat := StandardMaterial3D.new()
 		halo_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
