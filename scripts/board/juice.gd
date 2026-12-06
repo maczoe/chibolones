@@ -34,6 +34,9 @@ const TRAIL_TIME := 0.55
 const STAGGER := 0.14
 
 const FireworkScript := preload("res://scripts/board/firework.gd")
+## The shell is a scene, not code: editing scenes/board/firework.tscn changes
+## the fireworks of EVERY board at once (node structure + particle defaults).
+const FIREWORK_SCENE := preload("res://scenes/board/firework.tscn")
 
 signal fx_finished
 signal drained
@@ -314,7 +317,7 @@ class FireworkShow:
 		if not is_inside_tree():
 			return
 		var size := _size_for(scaled_power)
-		var shell: Object = FireworkScript.new()
+		var shell: Object = FIREWORK_SCENE.instantiate()
 		add_child(shell)
 		burst_count += 1
 		shell.trigger_explosion(at, size)

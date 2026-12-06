@@ -39,7 +39,9 @@ func _run() -> void:
 	await physics_frame
 	await _test_cohete_def()
 	await _test_fireworks_on_embed()
-	await _test_fireworks_off_by_default()
+	await _test_fireworks_on_every_board()
+	await _test_fireworks_opt_out_is_data()
+	await _test_firework_scene_is_the_reference()
 	_finish()
 
 
@@ -174,29 +176,86 @@ func _test_fireworks_on_embed() -> void:
 # --- (c) Opt-in as data: a def without score_fx shows no fireworks ---------
 
 
-func _test_fireworks_off_by_default() -> void:
+func _test_fireworks_on_every_board() -> void:
+	# W4 (user request): the fireworks are the game's general juice, so every
+	# board fires them unless its def opts out. Board 2 (Cuerda) never asked
+	# for the effect and must still show it.
 	game.run_active = false
 	var board: Node3D = (load("res://scenes/board/board.tscn") as PackedScene).instantiate()
 	root.add_child(board)
 	await physics_frame
-	# The counterfactual: same juice layer, a def that does not select the
-	# effect (board 2 carries none). Mutating board_def after _ready is the
-	# exact data gate under test.
 	board.board_def = content.board_def(1)
+	var every: BoardDef = content.board_def(1)
+	_check(
+		every.score_fx == &"fireworks",
+		"a board that never set the effect should default to fireworks, got '%s'" % every.score_fx
+	)
 	var juice := _juice(board)
 	if juice != null:
 		juice.clear_fireworks()
 	var hole := _free_hole(board)
+	board._force_score_defer = true
 	board._embed(_loose_marble(board), hole)
 	await physics_frame
 	if juice != null:
 		_check(
-			juice.firework_bursts().is_empty(), "a def without score_fx should not fire fireworks"
+			not juice.firework_bursts().is_empty(),
+			"a non-Cohete board should still fire the general fireworks juice"
 		)
 	board.active_marbles.clear()
 	board.settle_times.clear()
 	board.queue_free()
 	await physics_frame
+
+
+func _test_fireworks_opt_out_is_data() -> void:
+	# A def can still opt out: score_fx = &"" is the single, data-only switch.
+	game.run_active = false
+	var board: Node3D = (load("res://scenes/board/board.tscn") as PackedScene).instantiate()
+	root.add_child(board)
+	await physics_frame
+	var mute: BoardDef = content.board_def(1).duplicate()
+	mute.score_fx = &""
+	board.board_def = mute
+	var juice := _juice(board)
+	if juice != null:
+		juice.clear_fireworks()
+	var hole := _free_hole(board)
+	board._force_score_defer = true
+	board._embed(_loose_marble(board), hole)
+	await physics_frame
+	if juice != null:
+		_check(
+			juice.firework_bursts().is_empty(),
+			"a def that opts out (score_fx = '') should not fire fireworks"
+		)
+	board.active_marbles.clear()
+	board.settle_times.clear()
+	board.queue_free()
+	await physics_frame
+
+
+func _test_firework_scene_is_the_reference() -> void:
+	# The shell lives in one scene: editing it changes every board's show.
+	var path := "res://scenes/board/firework.tscn"
+	_check(ResourceLoader.exists(path), "the firework shell should be a scene at %s" % path)
+	if not ResourceLoader.exists(path):
+		return
+	var scene: PackedScene = load(path)
+	var shell: Node = scene.instantiate()
+	_check(
+		shell.get_node_or_null("%SparksParticles") != null,
+		"the shell scene should expose %SparksParticles for the sparks shape"
+	)
+	_check(
+		shell.get_node_or_null("%FlashParticles") != null,
+		"the shell scene should expose %FlashParticles for the flash"
+	)
+	_check(
+		shell.get_script() != null,
+		"the shell scene should carry the firework script"
+	)
+	shell.queue_free()
 
 
 func _juice(board: Node3D) -> Object:

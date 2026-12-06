@@ -246,7 +246,13 @@ func _setup_flash_node() -> void:
 	_flash.local_coords = true
 	_flash.texture = _particle_texture
 
-	var mat := ParticleProcessMaterial.new()
+	# The scene owns the shape: when firework.tscn already carries a process
+	# material, edit THAT one in place, so tuning the scene in the editor is
+	# what changes every board's fireworks (only the per-explosion values —
+	# amount, colours, lifetime — are set from code).
+	var mat: ParticleProcessMaterial = _sparks.process_material as ParticleProcessMaterial
+	if mat == null:
+		mat = ParticleProcessMaterial.new()
 	mat.particle_flag_disable_z = true
 	mat.gravity = Vector3.ZERO
 	mat.initial_velocity_min = 0.0

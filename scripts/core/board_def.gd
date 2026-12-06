@@ -128,7 +128,9 @@ enum ObjectiveKind { THRESHOLD, EXACT, RANGE, LIST, MATH, ANY }
 ## the juice layer ("" disables it): &"fireworks" draws the W4 firework
 ## from the hole's screen position to where the score appears and
 ## explodes with a burst sized by the score (rework S13).
-@export var score_fx: StringName = &""
+## Presentation effect fired when a marble scores: the fireworks show is the
+## GAME's juice, so every board opts in by default. A def sets &"" to opt out.
+@export var score_fx: StringName = &"fireworks"
 
 @export_group("Theme style")
 ## Play surface color (the pinball-cabinet interior).
