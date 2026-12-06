@@ -324,8 +324,8 @@ func _test_mirror_score() -> void:
 	var board := _open_board_with([content.modifier_def(&"espejo")])
 	await physics_frame
 	_check(
-		board.get_node_or_null("MirrorBeam") != null,
-		"the espejo board should paint its center glass marker after the holes build"
+		board.notch_root != null and board.notch_root.get_node_or_null("MirrorBeam") != null,
+		"the espejo board should paint its center glass marker under the tilted notch root"
 	)
 	var center: Dictionary = {}
 	for hole in board.holes:

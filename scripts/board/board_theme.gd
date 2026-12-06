@@ -148,7 +148,10 @@ func _paint_mirror_beam() -> void:
 	beam.material_override = mat
 	beam.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	beam.position = Vector3(center_x, 0.08, (z_min + z_max) * 0.5)
-	board.add_child(beam)
+	# Child of NotchRoot, not the board: the notch grid lives under the
+	# tilted PlaySurface, so only there does the bar share the deck's exact
+	# incline (user feedback: the flat board-space bar floated over it).
+	board.notch_root.add_child(beam)
 
 
 ## Guac-a-mole: trap holes pop up and hide on a timer. A re-roll picks
