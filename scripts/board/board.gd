@@ -489,6 +489,11 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _physics_process(delta: float) -> void:
+	# Bumper shake: the trauma drains on the same fixed tick the camera
+	# math runs on; zero stays zero, so neutral boards keep the plain orbit.
+	if shake_trauma > 0.0:
+		shake_trauma = maxf(shake_trauma - SHAKE_DECAY_PER_SEC * delta, 0.0)
+		_apply_camera()
 	_tick_idle(delta)
 	_animate_bulbs(delta)
 	# Cronometrado: every decision step runs on a clock; on expiry the board
@@ -574,6 +579,15 @@ func _physics_process(delta: float) -> void:
 			pass
 
 
+## Screen shake (W4 La Rana): bumper wall hits charge a trauma value; the
+## camera position decays it with noise. Ranges 0..1.
+var shake_trauma := 0.0
+## Trauma charged per bumper wall hit, and how fast it drains per second.
+const SHAKE_PER_WALL_HIT := 0.35
+const SHAKE_DECAY_PER_SEC := 1.4
+## Peak positional jitter at full trauma, in board units.
+const SHAKE_MAX_OFFSET := 0.12
+
 func _apply_camera() -> void:
 	var horiz := cam_orbit_radius * cos(deg_to_rad(cam_elev_deg))
 	cam.position = (
@@ -585,6 +599,22 @@ func _apply_camera() -> void:
 		)
 	)
 	cam.look_at(cam_look_target, Vector3.UP)
+	# The bumper shake rides on top of the orbit position: a decaying noise
+	# offset that never accumulates (no permanent drift, no roll to undo).
+	if shake_trauma > 0.0 and DisplayServer.get_name() != &"headless":
+		var strength: float = shake_trauma * shake_trauma
+		var t: float = float(Time.get_ticks_msec()) / 1000.0
+		cam.position += (
+			Vector3(
+			sin(t * 73.0) + sin(t * 41.0 + 1.7),
+				sin(t * 57.0 + 0.9) + sin(t * 29.0),
+				0.0
+			)
+			* 0.5
+			* SHAKE_MAX_OFFSET
+			* strength
+		)
+		cam.look_at(cam_look_target, Vector3.UP)
 
 
 # --- Shooting ----------------------------------------------------------------
@@ -1394,6 +1424,8 @@ func _on_wall_hit(_side: StringName, _impact_speed: float) -> void:
 		var step := board_theme.wall_step()
 		if not is_equal_approx(step, 1.0):
 			wall_mult *= step
+		if board_theme.wall_hit_mult > 1.0 or not is_equal_approx(step, 1.0):
+			shake_trauma = minf(shake_trauma + SHAKE_PER_WALL_HIT, 1.0)
 	if wall_mult_announced:
 		return
 	# Announced once per throw, on the first wall: readable feedback without

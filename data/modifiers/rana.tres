@@ -7,5 +7,5 @@ script = ExtResource("1_modifier")
 id = &"rana"
 display_name = "Rana"
 description = "Los bordes bumper rebotan la canica con inercia: cada rebote en pared redobla el tiro (x2, x4, x8...)."
-wall_bounciness = 0.6
+wall_bounciness = 0.7
 wall_hit_mult = 2.0

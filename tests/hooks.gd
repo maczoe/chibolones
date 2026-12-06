@@ -164,7 +164,7 @@ func _test_modifier_defs() -> void:
 		&"cronometrado": {"decision_timer_sec": 4.0},
 		&"guacamole": {"mole_trap_count": 4},
 		&"yoyo": {"return_mult": 2.0},
-		&"rana": {"wall_bounciness": 0.6, "wall_hit_mult": 2.0},
+		&"rana": {"wall_bounciness": 0.7, "wall_hit_mult": 2.0},
 	}
 	var seen := {}
 	for id in expected:

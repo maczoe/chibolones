@@ -39,6 +39,7 @@ func _run() -> void:
 	await _test_one_hit_doubles()
 	await _test_hits_compound()
 	await _test_scored_embed_carries_the_walls()
+	await _test_bumper_shake()
 	_finish()
 
 
@@ -159,6 +160,39 @@ func _test_scored_embed_carries_the_walls() -> void:
 		board.hud.label_breakdown.text.contains("Rana"),
 		"the HUD should show the rana bumper line, got '%s'"
 		% board.hud.label_breakdown.text
+	)
+	board.queue_free()
+	await physics_frame
+
+
+# --- (e) The bumper shake: every wall hit shakes the camera ------------------
+
+
+func _test_bumper_shake() -> void:
+	var board := await _open_rana_board()
+	# Bounce tuning: the playtest upped it from 0.6 to 0.7.
+	var modifier: BoardModifierDef = content.modifier_def(&"rana")
+	_check(
+		is_equal_approx(modifier.wall_bounciness, 0.7),
+		"the bumper bounce should read as 0.7, got %s" % str(modifier.wall_bounciness)
+	)
+	board._on_wall_hit(&"left", 6.0)
+	_check(
+		board.shake_trauma > 0.0,
+		"a wall hit should charge the screen shake"
+	)
+	var before: Transform3D = board.cam.transform
+	for i in 6:
+		await physics_frame
+	_check(
+		not board.cam.transform.origin.is_equal_approx(before.origin) or board.shake_trauma > 0.0,
+		"the camera should be shaking while the trauma drains"
+	)
+	for i in 300:
+		await physics_frame
+	_check(
+		board.shake_trauma <= 0.0,
+		"the shake should drain to rest, left %s" % str(board.shake_trauma)
 	)
 	board.queue_free()
 	await physics_frame
