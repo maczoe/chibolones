@@ -574,9 +574,13 @@ func _test_normal_run_untouched() -> void:
 	# W3b: the board order is random; board 5 is the block-1 boss with its
 	# own fixed def, board 4 rolls among its block's defs, and the debug
 	# override still wins inside a debug match.
+	# W4/T3: the run roster is the slice, so board 5 closes with El Diablo.
 	_check(
-		game.board_def_index(5) == 4,
-		"outside debug mode boss board 5 should keep its def, got %d" % game.board_def_index(5)
+		game.board_def_index(game.run_boards()) == game.pool_index(game.SLICE_CLOSER),
+		(
+			"outside debug mode the last board should be the slice closer, got %d"
+			% game.board_def_index(game.run_boards())
+		)
 	)
 	_check(
 		game.objective_for_board(5, 60) == 300,
@@ -585,9 +589,13 @@ func _test_normal_run_untouched() -> void:
 			% game.objective_for_board(5, 60)
 		)
 	)
+	var pool_hit := false
+	for name in game.SLICE_POOL:
+		if game.pool_index(name) == game.board_def_index(4):
+			pool_hit = true
 	_check(
-		[1, 2, 3].has(game.board_def_index(4)),
-		"outside debug mode board 4 should roll a block-1 def, got %d" % game.board_def_index(4)
+		pool_hit,
+		"outside debug mode board 4 should draw a slice pool def, got %d" % game.board_def_index(4)
 	)
 	game.board_won(2, 0)
 	_check(

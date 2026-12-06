@@ -79,6 +79,10 @@ func _check(condition: bool, label: String) -> void:
 # --- (a) Economy v1 math (content-plan §2) ----------------------------------
 
 
+func _theme_name(def_index: int) -> String:
+	return str(root.get_node("ContentDB").board_def(def_index).theme_name)
+
+
 func _test_economy() -> void:
 	# base = 3 + block*2, per_marble = 1 + block.
 	_check(
@@ -400,34 +404,28 @@ func _test_board_order() -> void:
 	for trial in 20:
 		game.start_run()
 		_check(
-			game.board_def_index(1) == 0,
-			"board 1 must always render the basic board, got %d" % game.board_def_index(1)
+			game.board_def_index(1) == game.pool_index(game.SLICE_OPENER),
+			"board 1 must always render the slice opener, got %d" % game.board_def_index(1)
 		)
-		for n in [5, 10, 15, 20]:
-			_check(
-				game.board_def_index(n) == n - 1,
-				"boss board %d must keep its def, got %d" % [n, game.board_def_index(n)]
+		# W4/T3: the slice roster — opener, three distinct pool draws, closer.
+		_check(
+			game.board_def_index(game.run_boards()) == game.pool_index(game.SLICE_CLOSER),
+			(
+				"the last slice board must be the closer, got %d"
+				% game.board_def_index(game.run_boards())
 			)
-		# Every block's normal boards are a permutation of that block's
-		# non-boss defs (no repeats, nothing foreign).
-		for block in range(1, game.RUN_BLOCKS + 1):
-			var first: int = (block - 1) * game.BOARDS_PER_BLOCK + 1
-			var idxs: Array = []
-			for n in range(first, first + game.BOARDS_PER_BLOCK):
-				if not game.is_boss(n):
-					idxs.append(game.board_def_index(n))
-			idxs.sort()
-			var expected: Array = []
-			for n in range(first, first + game.BOARDS_PER_BLOCK):
-				if not game.is_boss(n):
-					expected.append(n - 1)
+		)
+		var bers: Array = []
+		for n in range(2, game.run_boards()):
+			bers.append(game.board_def_index(n))
+		var uniq := {}
+		for idx in bers:
+			uniq[idx] = true
 			_check(
-				idxs == expected,
-				(
-					"block %d normal boards should be a permutation of %s, got %s"
-					% [block, str(expected), str(idxs)]
-				)
+				game.SLICE_POOL.has(str(_theme_name(idx))),
+				"a middle board must come from the slice pool, got '%s'" % str(_theme_name(idx))
 			)
+		_check(uniq.size() == 3, "the middle boards must be distinct, got %s" % str(bers))
 		var order := str([game.board_def_index(2), game.board_def_index(3)])
 		block1_orders[order] = true
 	_check(
@@ -437,11 +435,11 @@ func _test_board_order() -> void:
 	# Endless boards roll random boss-tier defs (4, 9, 14, 19 = boards
 	# 5, 10, 15, 20).
 	game.start_run()
-	game.current_board_in_run = 20
+	game.current_board_in_run = game.run_boards()
 	game.board_won(0, 0)
 	game.win_screen_continue()
 	game.start_endless()
-	game.current_board_in_run = 21
+	game.current_board_in_run = game.run_boards() + 1
 	var endless: int = game.board_def_index(21)
 	_check(
 		[4, 9, 14, 19, 24].has(endless),
@@ -478,7 +476,7 @@ func _test_progression() -> void:
 	# Rising minimum (rework S2): inside a block the minimum climbs, and it
 	# only drops across a block boundary (sawtooth after each boss).
 	var prev := 0
-	for n in range(1, game.BOARDS_PER_RUN + 1):
+	for n in range(1, game.run_boards() + 1):
 		var target: int = game.objective_for_board(n, 60)
 		if (n - 1) % game.BOARDS_PER_BLOCK == 0 and prev > 0:
 			_check(
@@ -544,7 +542,7 @@ func _test_phase_flow() -> void:
 	)
 	_check(game.phase == game.Phase.BOARD, "shop_continue should enter BOARD")
 
-	game.current_board_in_run = 20
+	game.current_board_in_run = game.run_boards()
 	game.board_won(0, 0)
 	_check(
 		game.phase == game.Phase.WIN,

@@ -14,6 +14,27 @@ const BLOCKS := 5
 const RUN_BLOCKS := 4
 const BOARDS_PER_BLOCK := 5
 const BOARDS_PER_RUN := RUN_BLOCKS * BOARDS_PER_BLOCK
+## W4/T3 — the vertical slice: a demo run is FIVE boards. Cohete always opens,
+## El Diablo (the block-1 boss) always closes, and the three in between are
+## drawn from the slice pool. The 25 legacy boards leave the run roster and
+## stay reachable from the debug picker only.
+const SLICE_BOARDS := 5
+## Theme names of the slice pool (Cohete opens, El Diablo closes, the rest are
+## the draws). Resolved to def indices by name, so renaming a file never
+## reorders the pool.
+const SLICE_POOL := [
+	"Cohete",
+	"Guacamole",
+	"El Fantasma",
+	"El Espejo",
+	"El Yoyo",
+	"La Rana",
+	"Orion",
+	"Basquetbol de Feria",
+	"El Diablo",
+]
+const SLICE_OPENER := "Cohete"
+const SLICE_CLOSER := "El Diablo"
 ## Rising minimum per position inside a block (rework S2, Balatro-style
 ## sawtooth): normal boards climb, the boss closes high, and the next
 ## block's first board drops back under the boss.
@@ -528,13 +549,34 @@ func is_boss(n: int) -> bool:
 var run_board_order := {}
 
 
+## Boards a run plays before it is won: the slice's five, or the legacy
+## twenty when the slice roster is off.
+func run_boards() -> int:
+	return SLICE_BOARDS
+
+
+## Def index of a slice pool board by its theme name (-1 when the catalog
+## does not carry it).
+func pool_index(theme_name: String) -> int:
+	for i in ContentDB.board_count():
+		var def: BoardDef = ContentDB.board_def(i)
+		if def != null and def.theme_name == theme_name:
+			return i
+	return -1
+
+
 func board_def_index(n: int) -> int:
 	if debug_mode:
 		# A debug match renders the picked board (S2), whatever run board the
 		# single-board match is on.
 		return clampi(debug_board_index, 0, maxi(ContentDB.board_count() - 1, 0))
+	if run_board_order.has(n):
+		# Slice roster (W4/T3): the run's five boards are drawn once, so the
+		# opener, the three draws and the closer stay put for the whole run.
+		return int(run_board_order[n])
+	var opener: int = pool_index(SLICE_OPENER)
 	if n <= 1:
-		return 0
+		return maxi(opener, 0)
 	if n > BOARDS_PER_RUN:
 		# Endless: a random boss-tier def. Checked before the boss branch: an
 		# endless boss number (e.g. 24) must never resolve a def index past
@@ -557,6 +599,7 @@ func board_def_index(n: int) -> int:
 ## basic def (0), so block 1's draw pool excludes it.
 func _draw_board_order() -> void:
 	run_board_order.clear()
+	_draw_slice_order()
 	for block in range(1, RUN_BLOCKS + 1):
 		var first: int = (block - 1) * BOARDS_PER_BLOCK + 1
 		var normals: Array = []
@@ -566,10 +609,31 @@ func _draw_board_order() -> void:
 		normals.shuffle()
 		var cursor := 0
 		for n in range(first, first + BOARDS_PER_BLOCK):
-			if is_boss(n) or n <= 1:
+			# The slice owns 1..SLICE_BOARDS: the legacy block draw only fills
+			# from there on (endless / legacy numbers).
+			if is_boss(n) or n <= SLICE_BOARDS:
 				continue
 			run_board_order[n] = normals[cursor]
 			cursor += 1
+
+
+## W4/T3: the demo run's five boards — opener, three distinct pool draws,
+## closer. Legacy boards are never drawn here; the debug picker reaches them.
+func _draw_slice_order() -> void:
+	var opener: int = pool_index(SLICE_OPENER)
+	var closer: int = pool_index(SLICE_CLOSER)
+	var draws: Array = []
+	for name in SLICE_POOL:
+		if name == SLICE_OPENER or name == SLICE_CLOSER:
+			continue
+		var idx: int = pool_index(name)
+		if idx >= 0:
+			draws.append(idx)
+	draws.shuffle()
+	run_board_order[1] = maxi(opener, 0)
+	for slot in range(2, SLICE_BOARDS):
+		run_board_order[slot] = int(draws[slot - 2]) if slot - 2 < draws.size() else maxi(opener, 0)
+	run_board_order[SLICE_BOARDS] = maxi(closer, maxi(opener, 0))
 
 
 ## Bonificadores of board `n`. Since M2.5 the list comes from the board's
@@ -648,7 +712,7 @@ func board_won(marbles_left: int, bonus: int, score: int = 0) -> void:
 		"reward": reward,
 	}
 	_note_board_cleared()
-	if current_board_in_run >= BOARDS_PER_RUN and not endless_mode:
+	if current_board_in_run >= run_boards() and not endless_mode:
 		run_won = true
 		run_won_sig.emit()
 		# S7: the run is over the moment board 20 falls, so the summary can

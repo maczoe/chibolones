@@ -263,36 +263,48 @@ func _test_objective_semantics() -> void:
 
 func _test_board_scene() -> void:
 	# A board played inside a run renders the run board's own def and shows
-	# its name plus the rules it carries.
+	# its name plus the rules it carries. W4/T3: board 5 is the slice closer,
+	# so the assertion reads the drawn def instead of hard-coding Espejo.
 	game.start_run()
 	game.current_board_in_run = 5
+	var closer: BoardDef = content.board_def(game.board_def_index(5))
 	var board := _open_board()
 	await physics_frame
 	_check(
-		board.board_def != null and board.board_def.theme_name == "Tablero Espejo",
+		board.board_def != null and board.board_def == closer,
 		(
-			"board 5 should render the Espejo def, got '%s'"
-			% (board.board_def.theme_name if board.board_def != null else "none")
+			"board 5 should render the drawn def '%s', got '%s'"
+			% [closer.theme_name, board.board_def.theme_name if board.board_def != null else "none"]
 		)
 	)
 	_check(
-		_text(board.hud, "label_board_title").contains("Tablero Espejo"),
+		_text(board.hud, "label_board_title").contains(closer.theme_name),
 		"the HUD should name the board, got '%s'" % _text(board.hud, "label_board_title")
 	)
-	_check(
-		_text(board.hud, "label_board_effects").contains("Espejo"),
-		(
-			"the HUD should list the board's effects, got '%s'"
-			% _text(board.hud, "label_board_effects")
+	for modifier_id in closer.modifiers:
+		_check(
+			board.board_theme.has(modifier_id),
+			"board 5 should run its '%s' rule" % modifier_id
 		)
-	)
-	_check(board.board_theme.has(&"espejo"), "board 5 should run the espejo rule")
+		_check(
+			_text(board.hud, "label_board_effects").contains(
+				content.modifier_def(modifier_id).display_name
+			),
+			(
+				"the HUD should list the board's effects, got '%s'"
+				% _text(board.hud, "label_board_effects")
+			)
+		)
 	_check(
 		_text(board.hud, "label_msg").begins_with("Tablero 5:"),
 		"the board should flash its number and name, got '%s'" % _text(board.hud, "label_msg")
 	)
 	_check(
-		board.run_objective == 300, "board 5 objective should be 300, got %d" % board.run_objective
+		board.run_objective == game.objective_for_board(5, closer.objective_target),
+		(
+			"board 5 objective should be the run's step for its def (%d), got %d"
+			% [game.objective_for_board(5, closer.objective_target), board.run_objective]
+		)
 	)
 	board.queue_free()
 	await physics_frame

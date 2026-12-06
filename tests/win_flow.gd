@@ -254,7 +254,7 @@ func _test_run_won_summary_hosts_result_overlay() -> void:
 	# Board 20 (def 19) won through the real seam, like tests/run_loop.gd:
 	# the run reports board 20 while the board scene itself is the first def.
 	var board := _start_run()
-	game.current_board_in_run = 20
+	game.current_board_in_run = game.run_boards()
 	await physics_frame
 	root.get_node("EventBus").embed.emit(0, board.run_objective)
 	await physics_frame
