@@ -220,7 +220,7 @@ func _test_board_picker_shows_name_and_gimmick() -> void:
 	var setup := _open_screen()
 	await physics_frame
 	var count: int = content.board_count()
-	_check(count == 25, "content should have 25 boards, has %d" % count)
+	_check(count == 26, "content should have 26 boards, has %d" % count)
 	for i in count:
 		setup.select_board(i)
 		var def: BoardDef = content.board_def(i)
@@ -440,7 +440,7 @@ func _test_launch_single_board() -> void:
 	await physics_frame
 
 
-# --- (f) The board ended: back to the menu, no shop, no result (S8) --------
+# --- (f) The board ended: the debug menu stays on the board (S8, W4) -------
 
 
 func _test_board_end_returns_to_menu() -> void:
@@ -455,30 +455,56 @@ func _test_board_end_returns_to_menu() -> void:
 		"the screen's launch should enter BOARD, phase is %s" % game.phase
 	)
 	await _free_screen()
-	game.board_won(3, 0)
+	game.board_won(3, 0, 180)
+	# W4 debug end menu: the board stays up with the end overlay (score
+	# readable) and the REPETIR / MODO DEBUG choice; no phase jump.
 	_check(
-		game.phase == game.Phase.MENU,
-		"a won debug board should return to MENU, phase is %s" % game.phase
+		game.phase == game.Phase.BOARD,
+		"a won debug board should stay on the board, phase is %s" % game.phase
 	)
-	_check(not game.run_active, "a won debug board should end the match")
-	_check(not game.debug_mode, "a won debug board should leave debug mode")
+	_check(game.run_active, "a won debug board keeps the match active for the menu")
+	_check(game.debug_mode, "a won debug board keeps debug mode on")
+	_check(game.debug_end_active, "a won debug board should open the debug end menu")
 	_check(game.money == 0, "a won debug board should pay nothing, money is %d" % game.money)
 	_check(not game.run_won, "a debug board win is not a run win")
-	# A duplicate report (the board defers its call) must not reopen anything.
-	game.board_won(3, 0)
-	_check(game.phase == game.Phase.MENU, "a repeated debug win should be ignored")
+	# A duplicate report must not retrigger anything.
+	game.board_won(3, 0, 180)
+	_check(game.debug_end_active, "a repeated debug win should be ignored")
+	# MODO DEBUG routes to the setup screen (the old behavior).
+	game.debug_back_to_setup()
+	_check(game.phase == game.Phase.MENU, "debug_back_to_setup should reach MENU, phase is %s" % game.phase)
+	_check(not game.run_active, "leaving through the debug menu should end the match")
+	_check(not game.debug_mode, "leaving through the debug menu should leave debug mode")
+	_check(not game.debug_end_active, "leaving through the debug menu should close the menu")
 
 	game.enter_menu()
 	_check(game.start_debug_run(_simple_config()), "the debug match should start again")
 	game.board_lost()
 	_check(
+		game.phase == game.Phase.BOARD,
+		"a lost debug board should stay on the board, phase is %s" % game.phase
+	)
+	_check(game.debug_end_active, "a lost debug board should open the debug end menu")
+	_check(not game.debug_mode == false, "a lost debug board keeps debug mode on")
+	game.board_lost()
+	_check(game.debug_end_active, "a repeated debug loss should be ignored")
+	game.debug_back_to_setup()
+	_check(
 		game.phase == game.Phase.MENU,
-		"a lost debug board should return to MENU, phase is %s" % game.phase
+		"the debug menu routes a lost board to the setup too, phase is %s" % game.phase
 	)
 	_check(not game.run_active, "a lost debug board should end the match")
 	_check(not game.debug_mode, "a lost debug board should leave debug mode")
-	game.board_lost()
-	_check(game.phase == game.Phase.MENU, "a repeated debug loss should be ignored")
+
+	# REPETIR keeps the exact same debug board: the flag resets so the next
+	# end reopens the menu, and the scene reload decides the reset path.
+	game.enter_menu()
+	_check(game.start_debug_run(_simple_config()), "the debug match should start again")
+	game.board_won(2, 0, 100)
+	_check(game.debug_end_active, "the menu should open on the repeat test")
+	game.debug_end_active = false  # what board._ready does on the reload
+	game.begin_board()
+	_check(game.debug_mode, "a repeat keeps debug mode on")
 
 
 # --- (g) The normal run flow is untouched (PRESERVE) ----------------------

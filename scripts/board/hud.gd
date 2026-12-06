@@ -13,6 +13,11 @@ extends CanvasLayer
 
 signal bag_selected(index: int)
 
+## W4 debug end menu: REPETIR reloads the debug board, MODO DEBUG routes to
+## the setup screen. The board wires them to Game.
+signal debug_repeat_requested
+signal debug_setup_requested
+
 ## Scene-referenced notes (kept as typed members so the board and the tests
 ## read the same objects the scene provides).
 ## Sidebar stat value labels.
@@ -72,6 +77,9 @@ func _ready() -> void:
 	label_msg = %label_msg
 	power_bar = %power_bar
 	end_overlay = %end_overlay
+	debug_menu_box = %DebugMenu
+	(%DebugRepeat as Button).pressed.connect(func(): debug_repeat_requested.emit())
+	(%DebugSetup as Button).pressed.connect(func(): debug_setup_requested.emit())
 	label_final = %label_final
 	hand_orb = %hand_orb
 	hand_name = %hand_name
@@ -343,6 +351,16 @@ func show_defeat(score: int, objective: String) -> void:
 	label_final.text = "Puntaje total: %d de %s necesarios" % [score, objective]
 	end_overlay.visible = true
 	flash("Te vencio el tablero")
+
+
+## W4 debug end menu: the finished debug board keeps its end overlay (score
+## readable) and shows the REPETIR / MODO DEBUG choice; a normal run board
+## never shows it.
+var debug_menu_box: HBoxContainer
+
+
+func set_debug_end_menu(active: bool) -> void:
+	debug_menu_box.visible = active
 
 
 # --- Placeholder sprites ----------------------------------------------------

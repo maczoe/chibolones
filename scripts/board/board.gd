@@ -301,6 +301,13 @@ func _ready() -> void:
 	hud.set_board_title(board_def.theme_name, _effects_line(), _board_subtitle())
 	# The bag list selects a marble with a click.
 	hud.bag_selected.connect(_on_bag_selected)
+	# W4 debug end menu: in a debug match the end overlay gains the
+	# REPETIR / MODO DEBUG choice, wired to Game like every screen. The flag
+	# lives in Game: begin_board clears it, so REPETIR re-arms the menu.
+	if Game.debug_mode:
+		hud.set_debug_end_menu(true)
+	hud.debug_repeat_requested.connect(func(): Game.restart_board())
+	hud.debug_setup_requested.connect(Game.debug_back_to_setup)
 	# Bonificador announcements: one cue per modifier, queued so a boss board
 	# with two rules still reads (the board emits modifier_active once each).
 	announce_timer = Timer.new()

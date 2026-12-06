@@ -497,3 +497,24 @@ theme_override_colors/font_outline_color = Color(0.07058824, 0.043137256, 0.1490
 theme_override_constants/outline_size = 5
 text = "Apreta R para reiniciar"
 horizontal_alignment = 1
+
+[node name="DebugMenu" type="HBoxContainer" parent="end_overlay/OverlayBox"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+alignment = 1
+theme_override_constants/separation = 48
+
+[node name="DebugRepeat" type="Button" parent="end_overlay/OverlayBox/DebugMenu"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(220, 56)
+theme_override_font_sizes/font_size = 28
+text = "REPETIR"
+
+[node name="DebugSetup" type="Button" parent="end_overlay/OverlayBox/DebugMenu"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(220, 56)
+theme_override_font_sizes/font_size = 28
+text = "MODO DEBUG"

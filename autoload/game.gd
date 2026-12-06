@@ -184,6 +184,10 @@ var extra_throws := 0
 ## economy, the block factor left at x1. True only between start_debug_run()
 ## and the end of that board, which returns to the menu.
 var debug_mode := false
+## W4 debug end menu: a finished debug board stays on screen with its score
+## and opens the REPETIR / MODO DEBUG choice instead of leaving; true only
+## between a debug board end and the player's pick.
+var debug_end_active := false
 ## BoardDef index the debug match renders (0..ContentDB.board_count() - 1).
 var debug_board_index := 0
 ## Debug setup screen: a finished debug match comes back here (user request,
@@ -413,6 +417,7 @@ func restart_board() -> void:
 ## get the full loadout back, while a broken marble stays lost because it
 ## already left the inventory.
 func begin_board() -> void:
+	debug_end_active = false
 	ammo.assign(inventory)
 
 
@@ -573,11 +578,14 @@ func board_won(marbles_left: int, bonus: int, score: int = 0) -> void:
 		return
 	boards_cleared += 1
 	if debug_mode:
-		# S8: the debug board is the whole match. No reward, no shop, no result
-		# screen: back to the debug setup so the loadout can be tweaked and
-		# replayed (user request, 2026-11-08).
+		# S8 + W4: the debug board ends on the live board — the HUD end
+		# overlay keeps the final score readable, and the debug end menu lets
+		# the player_repeat or go back to the debug setup (user request,
+		# 2026-11-08: replay from the board, never bury the score).
+		if debug_end_active:
+			return
+		debug_end_active = true
 		board_won_sig.emit(marbles_left, bonus)
-		_return_to_debug_setup()
 		return
 	var reward: int = Economy.reward_for_block_win(block, marbles_left, bonus)
 	if endless_mode:
@@ -649,10 +657,12 @@ func board_lost() -> void:
 		return
 	run_won = false
 	if debug_mode:
-		# S8: the lost debug board ends the match back at the debug setup,
-		# never at the run summary (user request, 2026-11-08).
+		# S8 + W4: same the win path — the defeat overlay holds the score and
+		# the debug end menu picks between replying and the debug setup.
+		if debug_end_active:
+			return
+		debug_end_active = true
 		board_lost_sig.emit()
-		_return_to_debug_setup()
 		return
 	run_active = false
 	board_lost_sig.emit()
@@ -744,9 +754,16 @@ func enter_menu() -> void:
 func _return_to_debug_setup() -> void:
 	run_active = false
 	run_won = false
+	debug_end_active = false
 	debug_mode = false
 	_enter(Phase.MENU)
 	_open_debug_setup()
+
+
+## W4 debug end menu: the MODO DEBUG pick on a finished debug board. Public
+## so the board HUD can route the button through Game like every screen.
+func debug_back_to_setup() -> void:
+	_return_to_debug_setup()
 
 
 ## Load the debug setup screen. Headless runs have no current scene; the
