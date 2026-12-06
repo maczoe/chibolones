@@ -980,9 +980,11 @@ func _update_flight(delta: float) -> void:
 		# settle threshold, so displacement is what decides here.
 		if _tick_stuck(marble, local, delta):
 			continue
-		# Only capture when the marble is actually rolling on the surface: a
-		# body that fell through the board must never score.
-		if local.y > marble_def.radius + 0.25:
+		# Only capture when the marble is actually rolling on a surface: a
+		# body that fell through the board must never score. The per-hole y
+		# band keeps deck holes deck-level and lets the elevated Basquet
+		# canasta capture marbles rolling on the platform (W4).
+		if local.y > marble_def.radius + 1.0:
 			continue
 		# Base capture assist (tuning 2026-11-08): a gentle pull toward the
 		# nearest open notch helps the drop-in without steering the throw.
@@ -996,9 +998,15 @@ func _update_flight(delta: float) -> void:
 			if hole.occupied or hole.covered or hole.phase_hidden:
 				continue
 			var d := Vector2(local.x - hole.pos.x, local.z - hole.pos.z).length()
-			if d <= reach:
-				_embed(marble, hole, speed)
-				break
+			if d > reach:
+				continue
+			if float(hole.pos.y) > 0.05:
+				if absf(local.y - float(hole.pos.y)) > 0.35:
+					continue
+			elif local.y > marble_def.radius + 0.25:
+				continue
+			_embed(marble, hole, speed)
+			break
 		if is_instance_valid(marble) and not marble.freeze:
 			if speed < rules.settle_speed:
 				settle_times[marble] = float(settle_times.get(marble, 0.0)) + delta
@@ -1239,7 +1247,7 @@ func _embed(marble: RigidBody3D, hole: Dictionary, speed: float = 0.0) -> void:
 	# freezes in place (immovable) but keeps colliding, so later shots
 	# bounce off it instead of falling into the same notch.
 	marble.freeze = true
-	marble.position = Vector3(hole.pos.x, 0.0, hole.pos.z)
+	marble.position = Vector3(hole.pos.x, float(hole.pos.y), hole.pos.z)
 	marble.add_to_group("embedded")
 	marble.set_meta("notch_index", hole.index)
 	# Dead obstacle material: arriving marbles lose energy on it instead of
@@ -1710,9 +1718,12 @@ func apply_grid_offset(offset: float) -> void:
 		if not (child is RigidBody3D) or not child.is_in_group("embedded"):
 			continue
 		var notch: int = int(child.get_meta("notch_index", -1))
-		if notch < 0 or notch >= holes.size():
-			continue
-		child.position.x = holes[notch].pos.x
+		# Layout index, not array slot: Basquet's closed ramp lanes shift
+		# positions (and the basket's slot is rows*cols).
+		for hole in holes:
+			if int(hole.index) == notch:
+				child.position.x = hole.pos.x
+				break
 
 
 ## Notch visuals follow the rule flags: a covered (Mochila) or hidden
@@ -1954,6 +1965,8 @@ func _apply_board_structure() -> void:
 		Vector3(0.0, wall_y, board_def.length / 2.0 + board_def.wall_thickness / 2.0),
 		back
 	)
+	if board_def.canasta_score > 0:
+		_build_basquet()
 	_add_fair_bulbs()
 	_apply_deck_art()
 	_place_holes()
@@ -1968,6 +1981,8 @@ func _apply_board_structure() -> void:
 func _place_holes() -> void:
 	for row in board_def.rows:
 		for col in board_def.cols:
+			if not board_def.is_notch_col(col):
+				continue # a structure owns this lane (Basquet ramp)
 			var pos := Vector3(
 				-board_def.spacing_x * (board_def.cols - 1) / 2.0 + col * board_def.spacing_x,
 				0.0,
@@ -2186,6 +2201,91 @@ func _deck_art_material(art: Texture2D, render_priority: int) -> StandardMateria
 	mat.albedo_texture = art
 	mat.render_priority = render_priority
 	return mat
+
+
+## Basquetbol de Feria (W4/T2): the ramp lane and the back platform with
+## the canasta. Children of the tilted board, so the deck's 6-deg pitch is
+## their base plane:
+## - Ramp: covers the center lanes (closed grid columns 2..4, x -1.15..1.15),
+##   from z -0.9 to 2.75, pitched ~7.8 deg past the deck so its top face is
+##   deck-level at the base and rises to ~0.5 at the back.
+## - Platform: the back ridge two mirrored slopes meet under the basket;
+##   tilting perpendicular to the deck (a V) a missed marble slides off
+##   either side back into the side channels and can still score.
+## - The canasta hole rides the ridge near the back wall, 200 base.
+const RAMP_Z_MIN := -0.9
+const RAMP_Z_MAX := 2.75
+const RAMP_RISE := 0.5
+const RAMP_HALF_WIDTH := 1.15
+const PLATFORM_Z_MAX := 3.75
+const PLATFORM_HALF_WIDTH := 1.65
+## Slope of each platform half about the ridge, in degrees.
+const PLATFORM_SLOPE_DEG := 11.0
+
+
+func _build_basquet() -> void:
+	var run := RAMP_Z_MAX - RAMP_Z_MIN
+	var ramp_len := sqrt(run * run + RAMP_RISE * RAMP_RISE)
+	var pitch := rad_to_deg(atan(RAMP_RISE / run))
+	var ramp := StaticBody3D.new()
+	ramp.name = "RampBody"
+	var ramp_shape := CollisionShape3D.new()
+	var ramp_box := BoxShape3D.new()
+	ramp_box.size = Vector3(RAMP_HALF_WIDTH * 2.0, 0.12, ramp_len)
+	ramp_shape.shape = ramp_box
+	ramp.position = Vector3(
+		0.0,
+		RAMP_RISE * 0.5 - 0.06,
+		(RAMP_Z_MIN + RAMP_Z_MAX) * 0.5
+	)
+	ramp.rotation_degrees.x = -pitch
+	ramp.add_child(ramp_shape)
+	var ramp_mesh := MeshInstance3D.new()
+	var ramp_visual := BoxMesh.new()
+	ramp_visual.size = ramp_box.size
+	ramp_mesh.mesh = ramp_visual
+	ramp_mesh.material_override = _paint_material(board_def.frame_color)
+	ramp.add_child(ramp_mesh)
+	add_child(ramp)
+	# The platform halves: ridge under the canasta at deck-local 0.5.
+	var ridge_y := RAMP_RISE + 0.02
+	var half_run: float = PLATFORM_HALF_WIDTH
+	var half_drop: float = half_run * tan(deg_to_rad(PLATFORM_SLOPE_DEG))
+	var half_len := sqrt(half_run * half_run + half_drop * half_drop)
+	var z_center := (RAMP_Z_MAX + PLATFORM_Z_MAX) * 0.5
+	var platform_length: float = PLATFORM_Z_MAX - RAMP_Z_MAX
+	for side in [-1.0, 1.0]:
+		var half := StaticBody3D.new()
+		half.name = "CanastaPlatform"
+		var half_shape := CollisionShape3D.new()
+		var half_box := BoxShape3D.new()
+		half_box.size = Vector3(half_len, 0.12, platform_length)
+		half_shape.shape = half_box
+		half.position = Vector3(
+			side * half_run * 0.5,
+			ridge_y - half_drop * 0.5 + 0.06,
+			z_center
+		)
+		# The perpendicular tilt: roll about the deck Z axis (ball goes to
+		# the lower outboard edge, i.e. away from the ridge).
+		half.rotation_degrees.z = -side * PLATFORM_SLOPE_DEG
+		half.add_child(half_shape)
+		var half_mesh := MeshInstance3D.new()
+		var half_visual := BoxMesh.new()
+		half_visual.size = half_box.size
+		half_mesh.mesh = half_visual
+		half_mesh.material_override = _paint_material(board_def.board_color)
+		half.add_child(half_mesh)
+		add_child(half)
+	# The basket hole rides the ridge near the back wall: an elevated notch
+	# appended to the grid holes (is_glow_hole style layout via _place_hole).
+	_place_hole(
+		Vector3(0.0, ridge_y, PLATFORM_Z_MAX - 0.55),
+		board_def.canasta_score,
+		board_def.rows * board_def.cols
+	)
+	# A ring of net poster paint around the basket ring so the canasta reads
+	# as a goal (the notch rim is the hoop).
 
 
 func _add_fair_bulbs() -> void:

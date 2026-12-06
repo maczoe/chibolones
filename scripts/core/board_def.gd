@@ -30,6 +30,15 @@ extends Resource
 ## Orion: the three belt stars).
 @export var glow_holes: Array[bool] = []
 
+## Columns that place no scoring holes because a structure owns the lane
+## (W4 Basquet: the center ramp occupies grid columns 1..3). Empty = the
+## classic full grid. Side columns keep their row_scores.
+@export var closed_cols: Array[int] = []
+
+## Basquet (W4): the back-of-board basket's base score; 0 = no basket, no
+## ramp, no platform (every other board).
+@export var canasta_score: int = 0
+
 @export_group("Board geometry")
 @export var width: float = 3.9
 @export var length: float = 6.4
@@ -174,6 +183,7 @@ const BACKDROP_SHADERS := {
 	&"spiral": "res://scripts/board/shaders/backdrop_spiral.gdshader",
 	&"rays": "res://scripts/board/shaders/backdrop_rays.gdshader",
 	&"stars": "res://scripts/board/shaders/backdrop_stars.gdshader",
+	&"rings": "res://scripts/board/shaders/backdrop_rings.gdshader",
 }
 
 
@@ -207,6 +217,11 @@ func is_trap_hole(row: int, col: int) -> bool:
 ## (W4 Orion: the belt stars; layout paints a soft halo behind it).
 func is_glow_hole(row: int, col: int) -> bool:
 	return bool_indexed(glow_holes, row, col)
+
+
+## True when this grid column places scoring holes (closed_cols filter).
+func is_notch_col(col: int) -> bool:
+	return not closed_cols.has(col)
 
 
 ## The row-major bool lookup both trap and glow marks share.

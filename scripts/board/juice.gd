@@ -83,20 +83,36 @@ func _popup(notch_index: int, value: int) -> void:
 			if String(source) == "Espejo":
 				mirror_value = int(breakdown.adds[source])
 	if mirror_value > 0 and board.board_def != null:
-		var scored: Dictionary = board.holes[notch_index]
-		var mirror_col: int = int(board.board_def.cols) - 1 - int(scored.col)
-		var mirror_index: int = int(scored.row) * int(board.board_def.cols) + mirror_col
-		if mirror_index != notch_index and mirror_index >= 0 and mirror_index < board.holes.size():
-			_spawn_popup(notch_index, int(breakdown.base_value))
-			_spawn_popup(mirror_index, mirror_value)
-			return
+		var scored: Dictionary = _hole_by_index(notch_index)
+		if not scored.is_empty():
+			var mirror_col: int = int(board.board_def.cols) - 1 - int(scored.col)
+			var mirror_index: int = int(scored.row) * int(board.board_def.cols) + mirror_col
+			if mirror_index != notch_index:
+				var mirror: Dictionary = _hole_by_index(mirror_index)
+				if not mirror.is_empty():
+					_spawn_popup(notch_index, int(breakdown.base_value))
+					_spawn_popup(mirror_index, mirror_value)
+					return
 	_spawn_popup(notch_index, value)
+
+
+## Holes carry their layout index (grid position, or the elevated basket's
+## rows*cols slot); Bassket's closed ramp lanes drop array positions out of
+## sync with it, so lookup matches the field, not the subscript.
+func _hole_by_index(notch_index: int) -> Dictionary:
+	for hole in board.holes:
+		if int(hole.index) == notch_index:
+			return hole
+	return {}
 
 
 ## One floating score label above a notch. The twin popups share the same
 ## rise-and-fade tween as the single one had.
 func _spawn_popup(notch_index: int, shown: int) -> void:
-	var pos: Vector3 = board.holes[notch_index].pos
+	var hole: Dictionary = _hole_by_index(notch_index)
+	if hole.is_empty():
+		return
+	var pos: Vector3 = hole.pos
 	var label := Label3D.new()
 	label.text = "+%d" % shown
 	label.font_size = 140
@@ -165,9 +181,10 @@ func _on_show_drained() -> void:
 ## camera (a little above the surface so the rocket leaves the notch).
 func _screen_hole_pos(notch_index: int) -> Vector2:
 	var cam := board.get_node_or_null("Camera") as Camera3D
-	if cam == null or notch_index < 0 or notch_index >= board.holes.size():
+	var hole: Dictionary = _hole_by_index(notch_index)
+	if cam == null or hole.is_empty():
 		return Vector2.INF
-	var pos: Vector3 = board.holes[notch_index].pos + Vector3(0, 0.25, 0)
+	var pos: Vector3 = hole.pos + Vector3(0, 0.25, 0)
 	return cam.unproject_position(pos)
 
 

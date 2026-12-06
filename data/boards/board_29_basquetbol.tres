@@ -1,0 +1,31 @@
+[gd_resource type="Resource" script_class="BoardDef" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/core/board_def.gd" id="1_board"]
+[ext_resource type="Texture2D" path="res://data/art/emblem_29_basquetbol.svg" id="2_emblem"]
+
+[resource]
+script = ExtResource("1_board")
+theme_name = "Basquetbol de Feria"
+objective_target = 400
+length = 8.0
+board_color = Color(0.467, 0.176, 0.043, 1)
+frame_color = Color(0.290, 0.091, 0.028, 1)
+notch_glow_color = Color(1.000, 0.729, 0.251, 1)
+bulb_color = Color(1.000, 0.551, 0.169, 1)
+bulb_pattern_speed = 8.0
+light_color = Color(1.000, 0.654, 0.290, 1)
+ambient_energy = 0.60
+backdrop_color_a = Color(0.310, 0.115, 0.039, 1)
+backdrop_color_b = Color(0.910, 0.439, 0.086, 1)
+backdrop_color_c = Color(0.965, 0.828, 0.522, 1)
+backdrop_speed = 0.6
+backdrop_scale = 9.0
+backdrop_style = &"rings"
+floor_checker_a = Color(0.960, 0.800, 0.480, 1)
+floor_checker_b = Color(0.522, 0.267, 0.106, 1)
+floor_checker_size = 14.0
+emblem = ExtResource("2_emblem")
+deck_art_width = 1.6
+deck_art_side_width = 0.5
+closed_cols = Array[int]([1, 2, 3])
+canasta_score = 200
