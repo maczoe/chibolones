@@ -1361,6 +1361,13 @@ func _run_win_reached() -> bool:
 	hud.set_power_visible(false)
 	state = ThrowState.ROUND_OVER
 	hud.flash("Tablero superado!")
+	# W4 debug: the win no longer swaps the scene, so the end overlay with
+	# the final score (plus the REPETIR / MODO DEBUG menu) is what shows.
+	# Without it the board sat round-over and silent: the frozen read the
+	# playtest hit (user report, 2026-12-03).
+	if Game.debug_mode:
+		var possible: int = shots_total * board_def.row_scores[board_def.rows - 1]
+		hud.show_game_over(score_engine.total, possible)
 	_dispatch_board_end()
 	EventBus.board_ended.emit(score_engine.total)
 	Game.board_won.call_deferred(shots_left, 0, score_engine.total)

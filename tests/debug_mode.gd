@@ -506,6 +506,49 @@ func _test_board_end_returns_to_menu() -> void:
 	game.begin_board()
 	_check(game.debug_mode, "a repeat keeps debug mode on")
 
+	# The frozen-board regression: winning by score must SHOW the HUD end
+	# overlay (the score the board won with) with the debug menu, not sit
+	# silently on a round-over board.
+	var board: Node3D = _open_board()
+	await physics_frame
+	var tries: int = 0
+	while board.score_engine.total < board.run_objective and tries < 8:
+		tries += 1
+		var hole: Dictionary = board.holes[0]
+		for h in board.holes:
+			if not h.occupied:
+				hole = h
+				break
+		var marble: RigidBody3D = RigidBody3D.new()
+		var shape: CollisionShape3D = CollisionShape3D.new()
+		shape.shape = SphereShape3D.new()
+		marble.add_child(shape)
+		marble.freeze = true
+		board.board.add_child(marble)
+		board.launched_def = content.marble_def("common")
+		board._embed(marble, hole)
+		await physics_frame
+		await physics_frame
+	_check(
+		board.score_engine.total >= board.run_objective,
+		"the probe should reach the objective, total %d of %d"
+			% [board.score_engine.total, board.run_objective]
+	)
+	_check(
+		board.hud.end_overlay.visible,
+		"winning a debug board must show the end overlay with the score"
+	)
+	_check(
+		board.hud.label_final.text.contains(str(board.score_engine.total)),
+		"the overlay must name the final score, shows '%s'" % board.hud.label_final.text
+	)
+	_check(
+		board.hud.debug_menu_box.visible,
+		"the REPETIR / MODO DEBUG menu must be visible on the debug end"
+	)
+	board.queue_free()
+	await physics_frame
+
 
 # --- (g) The normal run flow is untouched (PRESERVE) ----------------------
 
