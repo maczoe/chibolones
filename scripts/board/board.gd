@@ -580,13 +580,16 @@ func _physics_process(delta: float) -> void:
 
 
 ## Screen shake (W4 La Rana): bumper wall hits charge a trauma value; the
-## camera position decays it with noise. Ranges 0..1.
+## camera position decays it with noise. Ranges 0..1. The strength reads
+## LINEAR on the offset: with the usual trauma^2 falloff a single 0.35 hit
+## applied 12% of the max offset (about 2 px) and the shake was invisible
+## (playtest, 2026-12-04).
 var shake_trauma := 0.0
 ## Trauma charged per bumper wall hit, and how fast it drains per second.
-const SHAKE_PER_WALL_HIT := 0.35
-const SHAKE_DECAY_PER_SEC := 1.4
+const SHAKE_PER_WALL_HIT := 0.5
+const SHAKE_DECAY_PER_SEC := 1.2
 ## Peak positional jitter at full trauma, in board units.
-const SHAKE_MAX_OFFSET := 0.12
+const SHAKE_MAX_OFFSET := 0.28
 
 func _apply_camera() -> void:
 	var horiz := cam_orbit_radius * cos(deg_to_rad(cam_elev_deg))
@@ -602,7 +605,7 @@ func _apply_camera() -> void:
 	# The bumper shake rides on top of the orbit position: a decaying noise
 	# offset that never accumulates (no permanent drift, no roll to undo).
 	if shake_trauma > 0.0 and DisplayServer.get_name() != &"headless":
-		var strength: float = shake_trauma * shake_trauma
+		var strength: float = shake_trauma
 		var t: float = float(Time.get_ticks_msec()) / 1000.0
 		cam.position += (
 			Vector3(
