@@ -70,6 +70,19 @@ func _initialize() -> void:
 			var script: GDScript = inst.get_script()
 			if script == null or not script.resource_path.ends_with(ROOT_SCRIPTED[path]):
 				_fail("root script missing: " + path)
+		# Screen roots must fill the viewport: a Control left at 0x0 takes its
+		# anchored children with it and the player sees only the clear color
+		# (the grey shop screen reported after winning board 1, 2026-12-06).
+		if inst is Control:
+			var root_control := inst as Control
+			if (
+				not is_equal_approx(root_control.anchor_right, 1.0)
+				or not is_equal_approx(root_control.anchor_bottom, 1.0)
+			):
+				_fail(
+					"screen root must fill the viewport: %s anchors (%.1f, %.1f)"
+					% [path, root_control.anchor_right, root_control.anchor_bottom]
+				)
 		for ref in REFS.get(path, []):
 			if inst.get_node_or_null("%" + ref) == null:
 				_fail("%%ref unresolved: %s -> %s" % [path, ref])

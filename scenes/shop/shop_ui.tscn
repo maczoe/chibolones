@@ -344,6 +344,8 @@ corner_radius_bottom_left = 10
 [node name="ShopScreen" type="Control" unique_id=667393438]
 layout_mode = 3
 anchors_preset = 0
+anchor_right = 1.0
+anchor_bottom = 1.0
 script = ExtResource("1_380ce")
 
 [node name="Background" type="ColorRect" parent="." unique_id=85398382]
